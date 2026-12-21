@@ -60,28 +60,28 @@ const getValidationErrorTitle = (error: ProjectUpgradeEligibilityValidationError
 const getValidationErrorDescription = (error: ProjectUpgradeEligibilityValidationError): string => {
   switch (error.type) {
     case 'objects_depending_on_pg_cron':
-      return 'Remove objects that depend on pg_cron'
+      return 'Remove objects that depend on pg_cron.'
     case 'indexes_referencing_ll_to_earth':
-      return `Drop or recreate the index on table ${error.schema_name}.${error.table_name} that references ll_to_earth()`
+      return `Drop or recreate the index on table ${error.schema_name}.${error.table_name} that references ll_to_earth().`
     case 'function_using_obsolete_lang':
-      return `Update the function to use a supported language instead of ${error.lang_name}`
+      return `Update the function to use a supported language instead of ${error.lang_name}.`
     case 'unsupported_extension':
-      return 'Remove the unsupported extension'
+      return 'Remove the unsupported extension.'
     case 'unsupported_fdw_handler':
-      return `Update or remove the FDW using the obsolete handler ${error.fdw_handler_name}`
+      return `Update or remove the FDW using the obsolete handler ${error.fdw_handler_name}.`
     case 'unlogged_table_with_persistent_sequence':
-      return `Convert the sequence ${error.sequence_name} to unlogged or convert the table to logged`
+      return `Convert the sequence ${error.sequence_name} to unlogged or convert the table to logged.`
     case 'user_defined_objects_in_internal_schemas':
-      return `Move the ${error.obj_type} to your own schema`
+      return `Move the ${error.obj_type} to your own schema.`
     case 'active_replication_slot':
-      return 'Drop the active replication slot'
+      return 'Drop the active replication slot.'
     case 'table_using_reg_type':
     case 'table_using_aclitem_type':
-      return `Change the type of column ${error.column_name}, which uses the unsupported type ${error.type_name}`
+      return `Change the type of column ${error.column_name}, which uses the unsupported type ${error.type_name}.`
     case 'project_hibernating':
-      return 'The project is currently hibernating and will wake on next supported request'
+      return 'The project is currently hibernating and will wake on next supported request.'
     case 'x86_architecture':
-      return 'The project is running on x86 architecture and cannot be upgraded'
+      return 'The project is running on x86 architecture and cannot be upgraded.'
   }
 }
 
