@@ -278,8 +278,10 @@ describe('ServiceVersionsSection', () => {
 
     render(<ServiceVersionsSection projectRef="project-ref" />)
 
-    expect(screen.getByText('Postgres 17.4.1.060 is available')).toBeInTheDocument()
-    expect(screen.getByText('Resolve the issues below before you can upgrade.')).toBeInTheDocument()
+    expect(screen.getByText('Postgres upgrade available')).toBeInTheDocument()
+    expect(
+      screen.getByText('You can upgrade to Postgres 17.4.1.060 once every issue below is resolved.')
+    ).toBeInTheDocument()
     expect(screen.getByText('pgjwt')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Manage' })).toHaveAttribute(
       'href',
@@ -306,7 +308,7 @@ describe('ServiceVersionsSection', () => {
 
     expect(screen.getByText('Project upgrade blocked')).toBeInTheDocument()
     expect(screen.getByText('Project is hibernating')).toBeInTheDocument()
-    expect(screen.queryByText(/Postgres .* is available/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Postgres upgrade available')).not.toBeInTheDocument()
   })
 
   it('preserves eligibility and service-version loading and error states', () => {
@@ -427,7 +429,11 @@ describe('ServiceVersionsSection', () => {
 
     mockUsePreview.mockReturnValue('blocked')
     rerender(<ServiceVersionsSection projectRef="project-ref" />)
-    expect(screen.getByText('Postgres 17.12.0.010 is available')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'You can upgrade to Postgres 17.12.0.010 once every issue below is resolved.'
+      )
+    ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Upgrade project' })).not.toBeInTheDocument()
 
     mockUsePreview.mockReturnValue('live')

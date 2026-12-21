@@ -132,9 +132,9 @@ const ValidationErrorItem = ({ error }: { error: ProjectUpgradeEligibilityValida
   return (
     <li className="py-3 last:pb-0 flex flex-row gap-x-3 justify-between items-center">
       <div className="flex flex-col gap-y-0.5 flex-1 min-w-0">
-        <h6 className="overflow-hidden text-ellipsis whitespace-nowrap min-w-0 text-sm font-normal text-foreground">
+        <p className="overflow-hidden text-ellipsis whitespace-nowrap min-w-0 text-sm font-normal text-foreground">
           {title}
-        </h6>
+        </p>
         <p className="text-foreground-lighter text-xs">{description}</p>
       </div>
       {manageLink && (
@@ -162,8 +162,8 @@ const PipelinesValidationErrorItem = ({ pipelineCount }: { pipelineCount: number
   return (
     <li className="py-3 last:pb-0 flex flex-row gap-x-3 justify-between items-center">
       <div className="flex flex-col gap-y-0.5 flex-1 min-w-0">
-        <h6 className="text-sm font-normal text-foreground">Active pipelines must be stopped</h6>
-        <p className="text-foreground-lighter text-sm">{description}</p>
+        <p className="text-sm font-normal text-foreground">Active pipelines must be stopped</p>
+        <p className="text-foreground-light text-sm">{description}</p>
       </div>
       <Button size="tiny" asChild>
         <Link to="/project/$ref/database/pipelines" params={{ ref: projectRef ?? '_' }}>
@@ -192,17 +192,17 @@ export const ValidationErrorsWarning = ({
   return (
     <Admonition
       type="warning"
-      title={
-        targetPgVersion ? `Postgres ${targetPgVersion} is available` : 'Project upgrade blocked'
-      }
+      title={targetPgVersion ? 'Postgres upgrade available' : 'Project upgrade blocked'}
       description={
         <>
-          Resolve the issues below before you can upgrade.{' '}
+          {targetPgVersion
+            ? `You can upgrade to Postgres ${targetPgVersion} once every issue below is resolved.`
+            : 'Resolve every issue listed before you can upgrade.'}{' '}
           <InlineLink href={`${DOCS_URL}/guides/platform/upgrading`}>Learn more</InlineLink>
         </>
       }
     >
-      <ul className="border-t border-border-muted flex flex-col divide-y divide-border-muted [&>li]:before:hidden pl-0!">
+      <ul className="mt-0.5 border-t border-border-muted flex flex-col divide-y divide-border-muted [&>li]:before:hidden pl-0!">
         {otherErrors.map((error, idx) => (
           <ValidationErrorItem key={`${error.type}-${idx}`} error={error} />
         ))}
