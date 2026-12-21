@@ -1,10 +1,11 @@
 import { render, screen } from '@testing-library/react'
-import type { InputHTMLAttributes, ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ServiceVersionsSection } from './ServiceVersionsSection'
 
 const {
+  mockUsePreview,
   mockUseFeatures,
   mockUseIsOrioleDb,
   mockUseProject,
@@ -13,6 +14,7 @@ const {
   mockUseUpgradeEligibility,
   mockIsAwsK8sCloudProvider,
 } = vi.hoisted(() => ({
+  mockUsePreview: vi.fn(),
   mockUseFeatures: vi.fn(),
   mockUseIsOrioleDb: vi.fn(),
   mockUseProject: vi.fn(),
@@ -27,13 +29,17 @@ vi.mock('common', () => ({
 }))
 
 vi.mock('ui', () => ({
+  Button: ({ children, disabled }: ComponentProps<'button'>) =>
+    disabled ? (
+      <button disabled tabIndex={-1}>
+        {children}
+      </button>
+    ) : (
+      <>{children}</>
+    ),
   Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   Card: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   CardContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Input: (props: InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
-  InputGroup: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  InputGroupAddon: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  InputGroupInput: (props: InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
   Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
   TooltipContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   TooltipTrigger: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -44,34 +50,19 @@ vi.mock('ui-patterns/Admonition', () => ({
     title,
     description,
     children,
+    actions,
   }: {
     title?: ReactNode
     description?: ReactNode
     children?: ReactNode
+    actions?: ReactNode
   }) => (
     <div>
       <div>{title}</div>
       <div>{description}</div>
       {children}
+      {actions}
     </div>
-  ),
-}))
-
-vi.mock('ui-patterns/form/FormItemLayout/FormItemLayout', () => ({
-  FormItemLayout: ({
-    label,
-    description,
-    children,
-  }: {
-    label: ReactNode
-    description?: ReactNode
-    children: ReactNode
-  }) => (
-    <label>
-      {label}
-      {children}
-      {description && <div>{description}</div>}
-    </label>
   ),
 }))
 
@@ -87,27 +78,31 @@ vi.mock('ui-patterns/PageSection', () => ({
 }))
 
 vi.mock('ui-patterns/ShimmeringLoader', () => ({
-  GenericSkeletonLoader: () => <div>Loading service versions</div>,
+  ShimmeringLoader: () => <div />,
 }))
 
-vi.mock('../../Infrastructure/UpgradeWarnings', () => ({
+vi.mock('../Infrastructure/UpgradeWarnings', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../Infrastructure/UpgradeWarnings')>()),
   ReadReplicasWarning: ({ latestPgVersion }: { latestPgVersion?: string }) => (
     <div>Read replicas block upgrade to {latestPgVersion}</div>
-  ),
-  ValidationErrorsWarning: ({ validationErrors }: { validationErrors?: string[] }) => (
-    <div>Validation errors: {validationErrors?.join(', ')}</div>
   ),
   ValidationWarningsAdmonition: ({ warnings }: { warnings?: string[] }) => (
     <div>Validation warnings: {warnings?.join(', ')}</div>
   ),
 }))
 
-vi.mock('../Infrastructure/ProjectUpgradeAlert', () => ({
+vi.mock('../General/Infrastructure/ProjectUpgradeAlert', () => ({
   ProjectUpgradeAlert: () => <div>Project upgrade available</div>,
 }))
 
 vi.mock('@/components/ui/AlertError', () => ({
   AlertError: ({ subject }: { subject: string }) => <div>{subject}</div>,
+}))
+
+vi.mock('@/components/ui/DynamicLink', () => ({
+  DynamicLink: ({ href, children }: { href: string; children: ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
 }))
 
 vi.mock('@/components/ui/InlineLink', () => ({
@@ -126,6 +121,10 @@ vi.mock('@/data/projects/project-service-versions', () => ({
 
 vi.mock('@/data/read-replicas/replicas-query', () => ({
   useReadReplicasQuery: mockUseReadReplicas,
+}))
+
+vi.mock('@/state/project-updates-preview', () => ({
+  useProjectUpdatesPreview: mockUsePreview,
 }))
 
 vi.mock('@/hooks/misc/useIsFeatureEnabled', () => ({
@@ -156,6 +155,7 @@ const latestVersionEligibility = {
 
 describe('ServiceVersionsSection', () => {
   beforeEach(() => {
+    mockUsePreview.mockReturnValue('live')
     mockUseFeatures.mockReturnValue({
       projectAuthAll: true,
       projectSettingsDatabaseUpgrades: true,
@@ -194,13 +194,13 @@ describe('ServiceVersionsSection', () => {
   it('preserves the paused-project state without showing stale version values', () => {
     mockUseProject.mockReturnValue({ data: { status: 'INACTIVE' } })
 
-    const { container } = render(<ServiceVersionsSection />)
+    render(<ServiceVersionsSection projectRef="project-ref" />)
 
     expect(
       screen.getByText('Service versions cannot be retrieved while project is paused')
     ).toBeInTheDocument()
-    expect(screen.queryByDisplayValue('12.2.8')).not.toBeInTheDocument()
-    expect(container.querySelector('#service-versions')).toBeInTheDocument()
+    expect(screen.queryByText('12.2.8')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Installed' })).toBeInTheDocument()
   })
 
   it('renders Auth, PostgREST, and Postgres versions with release metadata', () => {
@@ -210,7 +210,7 @@ describe('ServiceVersionsSection', () => {
         current_app_version: 'supabase-postgres-17.4.1.060-orioledb',
         current_app_version_release_channel: 'beta',
         latest_app_version: 'supabase-postgres-17.4.1.060-orioledb',
-        eligible: true,
+        eligible: false,
         validation_errors: [],
         warnings: [],
       },
@@ -220,15 +220,33 @@ describe('ServiceVersionsSection', () => {
       isSuccess: true,
     })
 
-    render(<ServiceVersionsSection />)
+    render(<ServiceVersionsSection projectRef="project-ref" />)
 
-    expect(screen.getByDisplayValue('2.180.0')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('12.2.8')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('17.4.1.060')).toBeInTheDocument()
+    expect(screen.getByText('2.180.0')).toBeInTheDocument()
+    expect(screen.getByText('12.2.8')).toBeInTheDocument()
+    expect(screen.getByText('17.4.1.060')).toBeInTheDocument()
     expect(screen.getAllByText('beta').length).toBeGreaterThan(0)
     expect(screen.getAllByText('OrioleDB').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Latest').length).toBeGreaterThan(0)
+  })
+
+  it('offers an upgrade when the available project image changes', () => {
+    render(<ServiceVersionsSection projectRef="project-ref" />)
+
     expect(screen.getByText('Project upgrade available')).toBeInTheDocument()
+    expect(screen.getByText('12.2.8')).toBeInTheDocument()
+  })
+
+  it('does not imply a project is current when the upgrade response lacks versions', () => {
+    mockUseUpgradeEligibility.mockReturnValue({
+      ...latestVersionEligibility,
+      data: { ...latestVersionEligibility.data, current_app_version: '', latest_app_version: '' },
+    })
+
+    render(<ServiceVersionsSection projectRef="project-ref" />)
+
+    expect(screen.getByText('Unable to check for project upgrades')).toBeInTheDocument()
+    expect(screen.queryByText('Latest')).not.toBeInTheDocument()
   })
 
   it('shows the read-replica upgrade block instead of the upgrade action', () => {
@@ -236,7 +254,7 @@ describe('ServiceVersionsSection', () => {
       data: [{ identifier: 'project-ref' }, { identifier: 'replica-1' }],
     })
 
-    render(<ServiceVersionsSection />)
+    render(<ServiceVersionsSection projectRef="project-ref" />)
 
     expect(screen.getByText('Read replicas block upgrade to 17.4.1.060')).toBeInTheDocument()
     expect(screen.queryByText('Project upgrade available')).not.toBeInTheDocument()
@@ -249,7 +267,7 @@ describe('ServiceVersionsSection', () => {
         current_app_version: 'supabase-postgres-15.8.1.060',
         latest_app_version: 'supabase-postgres-17.4.1.060',
         eligible: false,
-        validation_errors: ['Remove read replicas'],
+        validation_errors: [{ type: 'unsupported_extension', extension_name: 'pgjwt' }],
         warnings: ['Review extension compatibility'],
       },
       error: undefined,
@@ -258,9 +276,14 @@ describe('ServiceVersionsSection', () => {
       isSuccess: true,
     })
 
-    render(<ServiceVersionsSection />)
+    render(<ServiceVersionsSection projectRef="project-ref" />)
 
-    expect(screen.getByText('Validation errors: Remove read replicas')).toBeInTheDocument()
+    expect(screen.getByText('Project upgrade blocked')).toBeInTheDocument()
+    expect(screen.getByText('pgjwt')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Manage' })).toHaveAttribute(
+      'href',
+      '/project/project-ref/database/extensions?filter=pgjwt'
+    )
     expect(
       screen.getByText('Validation warnings: Review extension compatibility')
     ).toBeInTheDocument()
@@ -285,11 +308,14 @@ describe('ServiceVersionsSection', () => {
         isSuccess: false,
       })
 
-    const { rerender } = render(<ServiceVersionsSection />)
-    expect(screen.getByText('Loading service versions')).toBeInTheDocument()
+    const { rerender } = render(<ServiceVersionsSection projectRef="project-ref" />)
+    expect(screen.queryByText('Project upgrade available')).not.toBeInTheDocument()
+    expect(screen.getByText('12.2.8')).toBeInTheDocument()
 
-    rerender(<ServiceVersionsSection />)
-    expect(screen.getByText('Failed to retrieve Postgres version')).toBeInTheDocument()
+    rerender(<ServiceVersionsSection projectRef="project-ref" />)
+    expect(screen.getByText('Failed to check for project upgrades')).toBeInTheDocument()
+    expect(screen.getByText('12.2.8')).toBeInTheDocument()
+    expect(screen.queryByText('Latest')).not.toBeInTheDocument()
 
     mockUseUpgradeEligibility.mockReturnValue({
       data: {
@@ -304,20 +330,34 @@ describe('ServiceVersionsSection', () => {
     })
     mockUseServiceVersions.mockReturnValue({
       data: undefined,
+      isPending: true,
+      isError: false,
+      isSuccess: false,
+    })
+
+    rerender(<ServiceVersionsSection projectRef="project-ref" />)
+    expect(screen.getByText('Auth')).toBeInTheDocument()
+    expect(screen.getByText('PostgREST')).toBeInTheDocument()
+    expect(screen.getByText('Postgres')).toBeInTheDocument()
+    expect(screen.queryByText('Unavailable')).not.toBeInTheDocument()
+    expect(screen.queryByText('15.8.1.060')).not.toBeInTheDocument()
+
+    mockUseServiceVersions.mockReturnValue({
+      data: undefined,
       error: new Error('versions failed'),
       isPending: false,
       isError: true,
       isSuccess: false,
     })
 
-    rerender(<ServiceVersionsSection />)
+    rerender(<ServiceVersionsSection projectRef="project-ref" />)
     expect(screen.getByText('Failed to retrieve versions')).toBeInTheDocument()
   })
 
   it('shows the latest-version description with a docs link when on the latest version', () => {
     mockUseUpgradeEligibility.mockReturnValue(latestVersionEligibility)
 
-    render(<ServiceVersionsSection />)
+    render(<ServiceVersionsSection projectRef="project-ref" />)
 
     expect(screen.getByText(LATEST_VERSION_HINT, { exact: false })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Learn more' })).toHaveAttribute(
@@ -333,14 +373,17 @@ describe('ServiceVersionsSection', () => {
     })
     mockUseUpgradeEligibility.mockReturnValue(latestVersionEligibility)
 
-    render(<ServiceVersionsSection />)
+    render(<ServiceVersionsSection projectRef="project-ref" />)
 
     expect(screen.queryByText(LATEST_VERSION_HINT, { exact: false })).not.toBeInTheDocument()
   })
 
   it.each([
     ['an eligible upgrade', { eligible: true }],
-    ['a validation error', { validation_errors: ['Remove read replicas'] }],
+    [
+      'a validation error',
+      { validation_errors: [{ type: 'unsupported_extension', extension_name: 'pgjwt' }] },
+    ],
     ['a warning', { warnings: ['Review extension compatibility'] }],
   ])('hides the latest-version description when eligibility reports %s', (_, overrides) => {
     mockUseUpgradeEligibility.mockReturnValue({
@@ -348,16 +391,38 @@ describe('ServiceVersionsSection', () => {
       data: { ...latestVersionEligibility.data, ...overrides },
     })
 
-    render(<ServiceVersionsSection />)
+    render(<ServiceVersionsSection projectRef="project-ref" />)
 
     expect(screen.queryByText(LATEST_VERSION_HINT, { exact: false })).not.toBeInTheDocument()
+  })
+
+  it('replaces live upgrade status with a read-only preview and restores it on reset', () => {
+    mockUsePreview.mockReturnValue('available')
+    const { rerender } = render(<ServiceVersionsSection projectRef="project-ref" />)
+
+    expect(screen.getByRole('button', { name: 'Upgrade project' })).toBeDisabled()
+    expect(screen.queryByText('Project upgrade available')).not.toBeInTheDocument()
+    expect(mockUseUpgradeEligibility).toHaveBeenLastCalledWith(
+      { projectRef: 'project-ref' },
+      { enabled: false }
+    )
+
+    mockUsePreview.mockReturnValue('blocked')
+    rerender(<ServiceVersionsSection projectRef="project-ref" />)
+    expect(screen.getByText('Project upgrade blocked')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Upgrade project' })).not.toBeInTheDocument()
+
+    mockUsePreview.mockReturnValue('live')
+    rerender(<ServiceVersionsSection projectRef="project-ref" />)
+    expect(screen.queryByRole('button', { name: 'Upgrade project' })).not.toBeInTheDocument()
+    expect(screen.getByText('Project upgrade available')).toBeInTheDocument()
   })
 
   it('does not offer upgrade for v3 projects', () => {
     mockIsAwsK8sCloudProvider.mockReturnValue(true)
     mockUseUpgradeEligibility.mockReturnValue(latestVersionEligibility)
 
-    render(<ServiceVersionsSection />)
+    render(<ServiceVersionsSection projectRef="project-ref" />)
 
     expect(screen.queryByText('Project upgrade available')).not.toBeInTheDocument()
     expect(screen.queryByText(LATEST_VERSION_HINT, { exact: false })).not.toBeInTheDocument()

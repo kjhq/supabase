@@ -29,19 +29,18 @@ describe('ValidationWarningsAdmonition', () => {
     )
   })
 
-  // The API can ship new warning types before Studio knows about them, and old
-  // browser tabs keep running old bundles, so an unknown type must not crash the page.
-  it('renders fallback copy and a link for a warning type Studio does not know about', () => {
-    const unknownWarning = {
-      type: 'some_future_warning',
-    } as unknown as ProjectUpgradeEligibilityWarning
+  it('keeps specific warnings while skipping unknown warning types', () => {
+    const warnings = [
+      { type: 'some_future_warning' },
+      { type: 'ltree_reindex_required' },
+    ] as unknown as ProjectUpgradeEligibilityWarning[]
 
-    customRender(<ValidationWarningsAdmonition warnings={[unknownWarning]} />)
+    customRender(<ValidationWarningsAdmonition warnings={warnings} />)
 
-    expect(screen.getByText('Review the upgrade notes before upgrading')).toBeInTheDocument()
+    expect(screen.queryByText(FALLBACK_TITLE)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Read upgrade notes' })).toHaveAttribute(
       'href',
-      expect.stringContaining('/guides/platform/upgrading#specific-upgrade-notes')
+      expect.stringContaining('#ltree-indexes-require-reindexing-after-upgrade')
     )
   })
 
@@ -60,16 +59,12 @@ describe('ValidationWarningsAdmonition', () => {
       )
     })
 
-    it('keeps the generic fallback when the flag is off', () => {
+    it('omits the notice when the flag is off', () => {
       renderCollationWarning(false)
 
-      expect(screen.getByText(FALLBACK_TITLE)).toBeInTheDocument()
-      expect(screen.getByText('This upgrade may affect your project.')).toBeInTheDocument()
+      expect(screen.queryByText(FALLBACK_TITLE)).not.toBeInTheDocument()
       expect(screen.queryByText(/collation will change/)).not.toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'Read upgrade notes' })).toHaveAttribute(
-        'href',
-        expect.stringContaining('#specific-upgrade-notes')
-      )
+      expect(screen.queryByRole('link', { name: 'Read upgrade notes' })).not.toBeInTheDocument()
     })
   })
 })

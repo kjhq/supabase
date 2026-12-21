@@ -195,6 +195,15 @@ const MetricsTab = IS_DEV_TOOLBAR_ENABLED
     )
   : () => null
 
+const ProjectUpdatesPreviewTab =
+  IS_DEV_TOOLBAR_ENABLED && IS_PLATFORM
+    ? lazy(() =>
+        import('@/components/ui/DevToolbar/ProjectUpdatesPreviewTab').then((m) => ({
+          default: m.ProjectUpdatesPreviewTab,
+        }))
+      )
+    : () => null
+
 const devToolbarExtraTabs: ExtraTab[] = IS_DEV_TOOLBAR_ENABLED
   ? [
       {
@@ -224,6 +233,19 @@ const devToolbarExtraTabs: ExtraTab[] = IS_DEV_TOOLBAR_ENABLED
           </Suspense>
         ),
       },
+      ...(IS_PLATFORM
+        ? [
+            {
+              id: 'project-updates-preview',
+              label: 'Project updates preview',
+              content: (
+                <Suspense fallback={null}>
+                  <ProjectUpdatesPreviewTab />
+                </Suspense>
+              ),
+            },
+          ]
+        : []),
     ]
   : []
 

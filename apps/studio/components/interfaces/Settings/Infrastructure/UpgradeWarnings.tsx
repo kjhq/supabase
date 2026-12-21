@@ -188,10 +188,10 @@ export const ValidationErrorsWarning = ({
   const otherErrors = validationErrors.filter((error) => !isEtlReplicationSlot(error))
 
   return (
-    <Admonition type="note" showIcon={false} title="A newer version of Postgres is available">
+    <Admonition type="warning" title="Project upgrade blocked">
       <div className="flex flex-col">
         <p>
-          The following issues must be resolved before upgrading.{' '}
+          Resolve the following issues before upgrading.{' '}
           <InlineLink href={`${DOCS_URL}/guides/platform/upgrading`}>Learn more</InlineLink>
         </p>
         <ul className="border-t border-border-muted flex flex-col divide-y divide-border-muted [&>li]:before:hidden pl-0!">
@@ -209,70 +209,53 @@ export const COLLATION_WARNING_TITLE = "Your database's collation will change wi
 export const COLLATION_WARNING_DESCRIPTION =
   'After the upgrade, Supabase will try to fix affected indexes automatically. If the automatic fix fails, or your database is too large to fix automatically, you will need to come back and reindex them yourself.'
 
-// The API can return warning types this bundle doesn't know about yet, regardless of the
-// generated types, so each helper below needs a default case. With the collation flag off,
-// the collation warning intentionally falls through to that default.
-const getWarningTitle = (
+function getWarningNotice(
   warning: ProjectUpgradeEligibilityWarning,
   isCollationUxEnabled: boolean
-): string => {
-  switch (warning.type) {
-    case 'pg_graphql_introspection_change':
-      return 'GraphQL introspection will be disabled by default after upgrade'
-    case 'ltree_reindex_required':
-      return 'ltree indexes must be reindexed after this upgrade'
-    case 'operator_estimator_gate':
-      return 'Custom operators may need attention after this upgrade'
-    case 'btree_gist_nan_reindex':
-      return 'btree_gist indexes on float columns must be reindexed after this upgrade'
-    case 'collation_reindex_required':
-      if (isCollationUxEnabled) return COLLATION_WARNING_TITLE
-    // falls through
-    default:
-      return 'Review the upgrade notes before upgrading'
-  }
-}
+) {
+  const upgradeGuide = `${DOCS_URL}/guides/platform/upgrading`
 
-const getWarningDescription = (
-  warning: ProjectUpgradeEligibilityWarning,
-  isCollationUxEnabled: boolean
-): string => {
   switch (warning.type) {
     case 'pg_graphql_introspection_change':
-      return 'After upgrading, queries to `__schema` and `__type` will return an error unless introspection is explicitly re-enabled on the schema. Regular data queries are not affected.'
+      return {
+        title: 'GraphQL introspection will be disabled by default after upgrade',
+        description:
+          'After upgrading, queries to `__schema` and `__type` will return an error unless introspection is explicitly re-enabled on the schema. Regular data queries are not affected.',
+        href: `${upgradeGuide}#upgrading-to-pg_graphql-160`,
+      }
     case 'ltree_reindex_required':
-      return 'After upgrading, ltree indexes on this database can return incomplete results until they are rebuilt. Run `REINDEX INDEX CONCURRENTLY` on the affected indexes — this runs online with no downtime.'
+      return {
+        title: 'ltree indexes must be reindexed after this upgrade',
+        description:
+          'After upgrading, ltree indexes on this database can return incomplete results until they are rebuilt. Run `REINDEX INDEX CONCURRENTLY` on the affected indexes to rebuild them without downtime.',
+        href: `${upgradeGuide}#ltree-indexes-require-reindexing-after-upgrade`,
+      }
     case 'operator_estimator_gate':
-      return 'After upgrading, recreating an operator that references a non-built-in selectivity estimator (for example during a restore or branch) requires superuser and may fail. Most projects are not affected.'
+      return {
+        title: 'Custom operators may need attention after this upgrade',
+        description:
+          'After upgrading, recreating an operator that references a non-built-in selectivity estimator (for example during a restore or branch) requires superuser and may fail. Most projects are not affected.',
+        href: `${upgradeGuide}#custom-operator-selectivity-estimators`,
+      }
     case 'btree_gist_nan_reindex':
-      return 'After upgrading, btree_gist indexes on float columns can return wrong results for rows containing NaN until they are rebuilt. If those columns may contain NaN values, run `REINDEX INDEX CONCURRENTLY` on the affected indexes — this runs online with no downtime.'
+      return {
+        title: 'btree_gist indexes on float columns must be reindexed after this upgrade',
+        description:
+          'After upgrading, btree_gist indexes on float columns can return wrong results for rows containing NaN until they are rebuilt. If those columns may contain NaN values, run `REINDEX INDEX CONCURRENTLY` on the affected indexes to rebuild them without downtime.',
+        href: `${upgradeGuide}#btree_gist-indexes-on-float-columns-require-reindexing-after-upgrade`,
+      }
     case 'collation_reindex_required':
-      if (isCollationUxEnabled) return COLLATION_WARNING_DESCRIPTION
-    // falls through
-    default:
-      return 'This upgrade may affect your project.'
+      if (isCollationUxEnabled) {
+        return {
+          title: COLLATION_WARNING_TITLE,
+          description: COLLATION_WARNING_DESCRIPTION,
+          href: COLLATION_DOCS_URL,
+        }
+      }
   }
-}
 
-const getWarningLink = (
-  warning: ProjectUpgradeEligibilityWarning,
-  isCollationUxEnabled: boolean
-): string => {
-  switch (warning.type) {
-    case 'pg_graphql_introspection_change':
-      return `${DOCS_URL}/guides/platform/upgrading#upgrading-to-pg_graphql-160`
-    case 'ltree_reindex_required':
-      return `${DOCS_URL}/guides/platform/upgrading#ltree-indexes-require-reindexing-after-upgrade`
-    case 'operator_estimator_gate':
-      return `${DOCS_URL}/guides/platform/upgrading#custom-operator-selectivity-estimators`
-    case 'btree_gist_nan_reindex':
-      return `${DOCS_URL}/guides/platform/upgrading#btree_gist-indexes-on-float-columns-require-reindexing-after-upgrade`
-    case 'collation_reindex_required':
-      if (isCollationUxEnabled) return COLLATION_DOCS_URL
-    // falls through
-    default:
-      return `${DOCS_URL}/guides/platform/upgrading#specific-upgrade-notes`
-  }
+  // The API can return warning types this bundle does not recognise yet.
+  return undefined
 }
 
 export const ValidationWarningsAdmonition = ({
@@ -282,24 +265,27 @@ export const ValidationWarningsAdmonition = ({
 }) => {
   const isCollationUxEnabled = useIsCollationUpgradeUxEnabled()
 
-  if (warnings.length === 0) return null
+  const notices = new Map<string, NonNullable<ReturnType<typeof getWarningNotice>>>()
 
-  return warnings.map((warning, idx) => (
+  for (const warning of warnings) {
+    const notice = getWarningNotice(warning, isCollationUxEnabled)
+    if (notice) notices.set(warning.type, notice)
+  }
+
+  return Array.from(notices, ([type, { title, description, href }]) => (
     <Admonition
-      key={`${warning.type}-${idx}`}
+      key={type}
       type="default"
-      title={getWarningTitle(warning, isCollationUxEnabled)}
-      description={getWarningDescription(warning, isCollationUxEnabled)}
-    >
-      <Button asChild className="mt-2">
-        <a
-          href={getWarningLink(warning, isCollationUxEnabled)}
-          target="_blank"
-          rel="noreferrer noopener"
-        >
-          Read upgrade notes
-        </a>
-      </Button>
-    </Admonition>
+      layout="responsive"
+      title={title}
+      description={description}
+      actions={
+        <Button asChild>
+          <a href={href} target="_blank" rel="noreferrer noopener">
+            Read upgrade notes
+          </a>
+        </Button>
+      }
+    />
   ))
 }
