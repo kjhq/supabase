@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Badge, Button, Card, CardContent, Tooltip, TooltipContent, TooltipTrigger } from 'ui'
+import { Badge, Card, CardContent, Tooltip, TooltipContent, TooltipTrigger } from 'ui'
 import { Admonition } from 'ui-patterns/Admonition'
 import {
   PageSection,
@@ -17,7 +17,6 @@ import {
   ValidationErrorsWarning,
   ValidationWarningsAdmonition,
 } from '../Infrastructure/UpgradeWarnings'
-import { ProjectUpgradeNotice } from './ProjectUpgradeNotice'
 import { hasNewerProjectImage } from './ServiceVersions.utils'
 import { AlertError } from '@/components/ui/AlertError'
 import { InlineLink } from '@/components/ui/InlineLink'
@@ -31,31 +30,21 @@ import {
   useSelectedProjectQuery,
 } from '@/hooks/misc/useSelectedProject'
 import { DOCS_URL, PROJECT_STATUS } from '@/lib/constants'
-import { useProjectUpdatesPreview } from '@/state/project-updates-preview'
-
-const PREVIEW_TARGET_VERSION = '17.12.0.010'
-const PREVIEW_INSTALLED_VERSIONS = {
-  gotrue: '2.180.0',
-  postgrest: '12.2.8',
-  postgres: '17.10.1.030',
-}
 
 export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) => {
-  const scenario = useProjectUpdatesPreview(projectRef)
-  const isPreview = scenario !== 'live'
   const { data: project } = useSelectedProjectQuery()
   const isAwsK8s = useIsAwsK8sCloudProvider()
   const isOrioleDb = useIsOrioleDb()
   const isActive = project?.status === PROJECT_STATUS.ACTIVE_HEALTHY
-  const isPaused = !isPreview && project?.status === PROJECT_STATUS.INACTIVE
+  const isPaused = project?.status === PROJECT_STATUS.INACTIVE
 
   const { projectAuthAll: authEnabled, projectSettingsDatabaseUpgrades: showDatabaseUpgrades } =
     useIsFeatureEnabled(['project_auth:all', 'project_settings:database_upgrades'])
 
-  const upgrade = useProjectUpgradeEligibilityQuery({ projectRef }, { enabled: !isPreview })
+  const upgrade = useProjectUpgradeEligibilityQuery({ projectRef })
   const versions = useProjectServiceVersionsQuery(
     { projectRef },
-    { enabled: !isPreview && !!project && !isPaused }
+    { enabled: !!project && !isPaused }
   )
   const {
     data: databases,
@@ -64,17 +53,11 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
   } = useReadReplicasQuery(
     { projectRef },
     {
-      enabled:
-        !isPreview && showDatabaseUpgrades && isActive && !!upgrade.data?.eligible && !isAwsK8s,
+      enabled: showDatabaseUpgrades && isActive && !!upgrade.data?.eligible && !isAwsK8s,
     }
   )
 
-  const isLoadingVersions = !isPreview && versions.isPending
-  const isShowingVersions = isPreview || versions.isSuccess
-  const installed = isPreview ? PREVIEW_INSTALLED_VERSIONS : versions.data
-  const previewPgVersion =
-    scenario === 'current' ? PREVIEW_TARGET_VERSION : PREVIEW_INSTALLED_VERSIONS.postgres
-  const eligibility = isPreview ? undefined : upgrade.data
+  const eligibility = upgrade.data
   const { current_app_version, current_app_version_release_channel, latest_app_version } =
     eligibility ?? {}
   const currentPgVersion = current_app_version
@@ -94,7 +77,6 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
   const canReviewUpgrade = eligibility?.eligible && !isAwsK8s
   const hasReadReplicas = (databases?.length ?? 0) > 1
   const isOnLatestVersion =
-    !isPreview &&
     isActive &&
     upgrade.isSuccess &&
     !!current_app_version &&
@@ -105,29 +87,7 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
 
   return (
     <>
-      {isPreview && scenario !== 'current' && (
-        <div className="flex flex-col gap-3 pt-6">
-          {scenario === 'blocked' && (
-            <ValidationErrorsWarning
-              targetPgVersion={PREVIEW_TARGET_VERSION}
-              validationErrors={[
-                { type: 'unsupported_extension', extension_name: 'example_legacy' },
-              ]}
-            />
-          )}
-          {scenario !== 'blocked' && (
-            <ProjectUpgradeNotice
-              latestPgVersion={PREVIEW_TARGET_VERSION}
-              actions={
-                <Button variant="primary" disabled>
-                  Upgrade project
-                </Button>
-              }
-            />
-          )}
-        </div>
-      )}
-      {!isPreview && showDatabaseUpgrades && isActive && (
+      {showDatabaseUpgrades && isActive && (
         <div className="flex flex-col gap-3 pt-6 empty:hidden">
           {upgrade.isError && (
             <AlertError
@@ -188,40 +148,36 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
             />
           ) : (
             <>
-              {!isPreview && versions.isError && (
+              {versions.isError && (
                 <AlertError
                   error={versions.error}
                   projectRef={projectRef}
                   subject="Failed to retrieve versions"
                 />
               )}
-              {(isLoadingVersions || isShowingVersions) && (
+              {(versions.isPending || versions.isSuccess) && (
                 <Card>
                   <CardContent>
                     <dl
-                      aria-busy={isLoadingVersions}
+                      aria-busy={versions.isPending}
                       className="flex flex-col divide-y divide-border"
                     >
                       {authEnabled && (
                         <VersionRow
                           label="Auth"
-                          version={installed?.gotrue}
-                          isLoading={isLoadingVersions}
+                          version={versions.data?.gotrue}
+                          isLoading={versions.isPending}
                         />
                       )}
                       <VersionRow
                         label="PostgREST"
-                        version={installed?.postgrest}
-                        isLoading={isLoadingVersions}
+                        version={versions.data?.postgrest}
+                        isLoading={versions.isPending}
                       />
                       <VersionRow
                         label="Postgres"
-                        version={
-                          isPreview
-                            ? previewPgVersion
-                            : currentPgVersion || versions.data?.['supabase-postgres']
-                        }
-                        isLoading={isLoadingVersions}
+                        version={currentPgVersion || versions.data?.['supabase-postgres']}
+                        isLoading={versions.isPending}
                       >
                         {releaseChannel && (
                           <Tooltip>
@@ -233,7 +189,7 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
                             </TooltipContent>
                           </Tooltip>
                         )}
-                        {!isPreview && isOrioleDb && <Badge variant="default">OrioleDB</Badge>}
+                        {isOrioleDb && <Badge variant="default">OrioleDB</Badge>}
                         {showDatabaseUpgrades && !isAwsK8s && isOnLatestVersion && (
                           <Tooltip>
                             <TooltipTrigger>

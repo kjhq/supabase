@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ServiceVersionsSection } from './ServiceVersionsSection'
 
 const {
-  mockUsePreview,
   mockUseFeatures,
   mockUseIsOrioleDb,
   mockUseProject,
@@ -14,7 +13,6 @@ const {
   mockUseUpgradeEligibility,
   mockIsAwsK8sCloudProvider,
 } = vi.hoisted(() => ({
-  mockUsePreview: vi.fn(),
   mockUseFeatures: vi.fn(),
   mockUseIsOrioleDb: vi.fn(),
   mockUseProject: vi.fn(),
@@ -123,10 +121,6 @@ vi.mock('@/data/read-replicas/replicas-query', () => ({
   useReadReplicasQuery: mockUseReadReplicas,
 }))
 
-vi.mock('@/state/project-updates-preview', () => ({
-  useProjectUpdatesPreview: mockUsePreview,
-}))
-
 vi.mock('@/hooks/misc/useIsFeatureEnabled', () => ({
   useIsFeatureEnabled: mockUseFeatures,
 }))
@@ -155,7 +149,6 @@ const latestVersionEligibility = {
 
 describe('ServiceVersionsSection', () => {
   beforeEach(() => {
-    mockUsePreview.mockReturnValue('live')
     mockUseFeatures.mockReturnValue({
       projectAuthAll: true,
       projectSettingsDatabaseUpgrades: true,
@@ -414,32 +407,6 @@ describe('ServiceVersionsSection', () => {
     render(<ServiceVersionsSection projectRef="project-ref" />)
 
     expect(screen.queryByText(LATEST_VERSION_HINT, { exact: false })).not.toBeInTheDocument()
-  })
-
-  it('replaces live upgrade status with a read-only preview and restores it on reset', () => {
-    mockUsePreview.mockReturnValue('available')
-    const { rerender } = render(<ServiceVersionsSection projectRef="project-ref" />)
-
-    expect(screen.getByRole('button', { name: 'Upgrade project' })).toBeDisabled()
-    expect(screen.queryByText('Project upgrade available')).not.toBeInTheDocument()
-    expect(mockUseUpgradeEligibility).toHaveBeenLastCalledWith(
-      { projectRef: 'project-ref' },
-      { enabled: false }
-    )
-
-    mockUsePreview.mockReturnValue('blocked')
-    rerender(<ServiceVersionsSection projectRef="project-ref" />)
-    expect(
-      screen.getByText(
-        'You can upgrade to Postgres 17.12.0.010 once every issue below is resolved.'
-      )
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Upgrade project' })).not.toBeInTheDocument()
-
-    mockUsePreview.mockReturnValue('live')
-    rerender(<ServiceVersionsSection projectRef="project-ref" />)
-    expect(screen.queryByRole('button', { name: 'Upgrade project' })).not.toBeInTheDocument()
-    expect(screen.getByText('Project upgrade available')).toBeInTheDocument()
   })
 
   it('does not offer upgrade for v3 projects', () => {
