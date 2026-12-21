@@ -14,10 +14,10 @@ export const ProjectUpgradeNotice = ({
   <Admonition
     type="note"
     layout="responsive"
-    title="Your project can be upgraded to the latest version of Postgres"
+    title="Postgres upgrade available"
     description={
       <>
-        The latest version of Postgres ({latestPgVersion}) is available for your project.{' '}
+        Postgres {latestPgVersion} is available for your project.{' '}
         <InlineLink href={`${DOCS_URL}/guides/platform/upgrading#specific-upgrade-notes`}>
           Learn more
         </InlineLink>

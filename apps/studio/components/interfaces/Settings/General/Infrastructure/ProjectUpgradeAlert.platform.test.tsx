@@ -80,7 +80,7 @@ const renderAlert = ({ isCollationUxEnabled }: { isCollationUxEnabled: boolean }
 
 /** Opens the confirm dialog once the eligibility response has rendered, so its contents are settled. */
 const openDialog = async () => {
-  await screen.findByText(/The latest version of Postgres \(17\.4\.1\.060\) is available/)
+  await screen.findByText('Postgres 17.4.1.060 is available for your project.')
   expect(screen.getByRole('link', { name: 'Learn more' })).toHaveAttribute(
     'href',
     expect.stringContaining('/guides/platform/upgrading#specific-upgrade-notes')

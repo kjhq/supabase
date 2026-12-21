@@ -82,6 +82,7 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
     ?.replace('-orioledb', '')
   const latestPgVersion =
     latest_app_version?.split('supabase-postgres-')[1] ?? latest_app_version ?? ''
+  const hasNewerImage = hasNewerProjectImage(eligibility)
   const releaseChannel =
     current_app_version_release_channel &&
     !['ga', 'withdrawn'].includes(current_app_version_release_channel)
@@ -108,6 +109,7 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
         <div className="flex flex-col gap-3 pt-6">
           {scenario === 'blocked' && (
             <ValidationErrorsWarning
+              targetPgVersion={PREVIEW_TARGET_VERSION}
               validationErrors={[
                 { type: 'unsupported_extension', extension_name: 'example_legacy' },
               ]}
@@ -148,17 +150,18 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
                   <ProjectUpgradeAlert />
                 ))}
               {!eligibility?.eligible && validationErrors.length > 0 && (
-                <ValidationErrorsWarning validationErrors={validationErrors} />
+                <ValidationErrorsWarning
+                  targetPgVersion={hasNewerImage ? latestPgVersion : undefined}
+                  validationErrors={validationErrors}
+                />
               )}
-              {!canReviewUpgrade &&
-                validationErrors.length === 0 &&
-                hasNewerProjectImage(eligibility) && (
-                  <Admonition
-                    type="note"
-                    title="A newer project image is available"
-                    description="A manual upgrade is currently unavailable for this project."
-                  />
-                )}
+              {!canReviewUpgrade && validationErrors.length === 0 && hasNewerImage && (
+                <Admonition
+                  type="note"
+                  title="A newer project image is available"
+                  description="A manual upgrade is currently unavailable for this project."
+                />
+              )}
               {!eligibility?.eligible &&
                 validationErrors.length === 0 &&
                 (!current_app_version || !latest_app_version) && (

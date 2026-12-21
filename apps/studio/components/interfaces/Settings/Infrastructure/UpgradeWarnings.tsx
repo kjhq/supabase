@@ -163,7 +163,7 @@ const PipelinesValidationErrorItem = ({ pipelineCount }: { pipelineCount: number
     <li className="py-3 last:pb-0 flex flex-row gap-x-3 justify-between items-center">
       <div className="flex flex-col gap-y-0.5 flex-1 min-w-0">
         <h6 className="text-sm font-normal text-foreground">Active pipelines must be stopped</h6>
-        <p className="text-foreground-lighter text-xs">{description}</p>
+        <p className="text-foreground-lighter text-sm">{description}</p>
       </div>
       <Button size="tiny" asChild>
         <Link to="/project/$ref/database/pipelines" params={{ ref: projectRef ?? '_' }}>
@@ -176,7 +176,9 @@ const PipelinesValidationErrorItem = ({ pipelineCount }: { pipelineCount: number
 
 export const ValidationErrorsWarning = ({
   validationErrors,
+  targetPgVersion,
 }: {
+  targetPgVersion?: string
   validationErrors: readonly ProjectUpgradeEligibilityValidationError[]
 }) => {
   if (validationErrors.length === 0) return null
@@ -188,19 +190,24 @@ export const ValidationErrorsWarning = ({
   const otherErrors = validationErrors.filter((error) => !isEtlReplicationSlot(error))
 
   return (
-    <Admonition type="warning" title="Project upgrade blocked">
-      <div className="flex flex-col">
-        <p>
-          Resolve the following issues before upgrading.{' '}
+    <Admonition
+      type="warning"
+      title={
+        targetPgVersion ? `Postgres ${targetPgVersion} is available` : 'Project upgrade blocked'
+      }
+      description={
+        <>
+          Resolve the issues below before you can upgrade.{' '}
           <InlineLink href={`${DOCS_URL}/guides/platform/upgrading`}>Learn more</InlineLink>
-        </p>
-        <ul className="border-t border-border-muted flex flex-col divide-y divide-border-muted [&>li]:before:hidden pl-0!">
-          {otherErrors.map((error, idx) => (
-            <ValidationErrorItem key={`${error.type}-${idx}`} error={error} />
-          ))}
-          {hasEtlSlots && <PipelinesValidationErrorItem pipelineCount={pipelineCount} />}
-        </ul>
-      </div>
+        </>
+      }
+    >
+      <ul className="border-t border-border-muted flex flex-col divide-y divide-border-muted [&>li]:before:hidden pl-0!">
+        {otherErrors.map((error, idx) => (
+          <ValidationErrorItem key={`${error.type}-${idx}`} error={error} />
+        ))}
+        {hasEtlSlots && <PipelinesValidationErrorItem pipelineCount={pipelineCount} />}
+      </ul>
     </Admonition>
   )
 }

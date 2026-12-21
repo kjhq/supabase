@@ -278,7 +278,8 @@ describe('ServiceVersionsSection', () => {
 
     render(<ServiceVersionsSection projectRef="project-ref" />)
 
-    expect(screen.getByText('Project upgrade blocked')).toBeInTheDocument()
+    expect(screen.getByText('Postgres 17.4.1.060 is available')).toBeInTheDocument()
+    expect(screen.getByText('Resolve the issues below before you can upgrade.')).toBeInTheDocument()
     expect(screen.getByText('pgjwt')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Manage' })).toHaveAttribute(
       'href',
@@ -289,6 +290,23 @@ describe('ServiceVersionsSection', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText('Project upgrade available')).not.toBeInTheDocument()
     expect(screen.queryByText(LATEST_VERSION_HINT, { exact: false })).not.toBeInTheDocument()
+  })
+
+  it('shows the blocker without announcing an upgrade when the target is unknown', () => {
+    mockUseUpgradeEligibility.mockReturnValue({
+      ...latestVersionEligibility,
+      data: {
+        ...latestVersionEligibility.data,
+        latest_app_version: '',
+        validation_errors: [{ type: 'project_hibernating' }],
+      },
+    })
+
+    render(<ServiceVersionsSection projectRef="project-ref" />)
+
+    expect(screen.getByText('Project upgrade blocked')).toBeInTheDocument()
+    expect(screen.getByText('Project is hibernating')).toBeInTheDocument()
+    expect(screen.queryByText(/Postgres .* is available/)).not.toBeInTheDocument()
   })
 
   it('preserves eligibility and service-version loading and error states', () => {
@@ -409,7 +427,7 @@ describe('ServiceVersionsSection', () => {
 
     mockUsePreview.mockReturnValue('blocked')
     rerender(<ServiceVersionsSection projectRef="project-ref" />)
-    expect(screen.getByText('Project upgrade blocked')).toBeInTheDocument()
+    expect(screen.getByText('Postgres 17.12.0.010 is available')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Upgrade project' })).not.toBeInTheDocument()
 
     mockUsePreview.mockReturnValue('live')
