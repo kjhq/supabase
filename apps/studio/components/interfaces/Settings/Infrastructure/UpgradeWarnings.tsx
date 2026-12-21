@@ -202,7 +202,7 @@ export const ValidationErrorsWarning = ({
         </>
       }
     >
-      <ul className="mt-0.5 border-t border-border-muted flex flex-col divide-y divide-border-muted [&>li]:before:hidden pl-0!">
+      <ul className="mt-3! flex flex-col divide-y divide-border-muted border-t border-border-muted pl-0! [&>li:first-child]:mt-0! [&>li]:before:hidden">
         {otherErrors.map((error, idx) => (
           <ValidationErrorItem key={`${error.type}-${idx}`} error={error} />
         ))}
