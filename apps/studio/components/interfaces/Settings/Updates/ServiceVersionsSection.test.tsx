@@ -22,7 +22,8 @@ const {
   mockIsAwsK8sCloudProvider: vi.fn(),
 }))
 
-vi.mock('common', () => ({
+vi.mock('common', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('common')>()),
   useParams: () => ({ ref: 'project-ref' }),
 }))
 
@@ -83,9 +84,6 @@ vi.mock('../Infrastructure/UpgradeWarnings', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../Infrastructure/UpgradeWarnings')>()),
   ReadReplicasWarning: ({ latestPgVersion }: { latestPgVersion?: string }) => (
     <div>Read replicas block upgrade to {latestPgVersion}</div>
-  ),
-  ValidationWarningsAdmonition: ({ warnings }: { warnings?: string[] }) => (
-    <div>Validation warnings: {warnings?.join(', ')}</div>
   ),
 }))
 
@@ -254,14 +252,14 @@ describe('ServiceVersionsSection', () => {
     expect(screen.queryByText(LATEST_VERSION_HINT, { exact: false })).not.toBeInTheDocument()
   })
 
-  it('renders upgrade validation errors and warnings for an ineligible project', () => {
+  it('shows blockers without preparation notes for an ineligible project', () => {
     mockUseUpgradeEligibility.mockReturnValue({
       data: {
         current_app_version: 'supabase-postgres-15.8.1.060',
         latest_app_version: 'supabase-postgres-17.4.1.060',
         eligible: false,
         validation_errors: [{ type: 'unsupported_extension', extension_name: 'pgjwt' }],
-        warnings: ['Review extension compatibility'],
+        warnings: [{ type: 'collation_reindex_required' }],
       },
       error: undefined,
       isPending: false,
@@ -280,9 +278,7 @@ describe('ServiceVersionsSection', () => {
       'href',
       '/project/project-ref/database/extensions?filter=pgjwt'
     )
-    expect(
-      screen.getByText('Validation warnings: Review extension compatibility')
-    ).toBeInTheDocument()
+    expect(screen.queryByText(/collation/)).not.toBeInTheDocument()
     expect(screen.queryByText('Project upgrade available')).not.toBeInTheDocument()
     expect(screen.queryByText(LATEST_VERSION_HINT, { exact: false })).not.toBeInTheDocument()
   })

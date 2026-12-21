@@ -3,14 +3,9 @@ import { useParams } from 'common'
 import { Button } from 'ui'
 import { Admonition } from 'ui-patterns/Admonition'
 
-import { COLLATION_DOCS_URL } from '@/components/interfaces/Database/Collation/Collation.constants'
-import { useIsCollationUpgradeUxEnabled } from '@/components/interfaces/Database/Collation/useIsCollationUpgradeUxEnabled'
 import { DynamicLink } from '@/components/ui/DynamicLink'
 import { InlineLink } from '@/components/ui/InlineLink'
-import {
-  ProjectUpgradeEligibilityValidationError,
-  ProjectUpgradeEligibilityWarning,
-} from '@/data/config/project-upgrade-eligibility-query'
+import type { ProjectUpgradeEligibilityValidationError } from '@/data/config/project-upgrade-eligibility-query'
 import { DOCS_URL } from '@/lib/constants'
 import { pluralize } from '@/lib/helpers'
 
@@ -205,110 +200,4 @@ export const ValidationErrorsWarning = ({
       </div>
     </Admonition>
   )
-}
-
-export const COLLATION_WARNING_TITLE = "Your database's collation will change with this upgrade"
-export const COLLATION_WARNING_DESCRIPTION =
-  'After the upgrade, Supabase will try to fix affected indexes automatically. If the automatic fix fails, or your database is too large to fix automatically, you will need to come back and reindex them yourself.'
-
-function getWarningNotice(
-  warning: ProjectUpgradeEligibilityWarning,
-  isCollationUxEnabled: boolean
-) {
-  const upgradeGuide = `${DOCS_URL}/guides/platform/upgrading`
-
-  switch (warning.type) {
-    case 'pg_graphql_introspection_change':
-      return {
-        title: 'GraphQL introspection will be disabled by default after upgrade',
-        description: (
-          <>
-            After upgrading, queries to <code>__schema</code> and <code>__type</code> will return an
-            error unless introspection is explicitly re-enabled on the schema. Regular data queries
-            are not affected.
-          </>
-        ),
-        href: `${upgradeGuide}#upgrading-to-pg_graphql-160`,
-      }
-    case 'ltree_reindex_required':
-      return {
-        title: 'ltree indexes must be reindexed after this upgrade',
-        description: (
-          <>
-            After upgrading, ltree indexes on this database can return incomplete results until they
-            are rebuilt. Run <code>REINDEX INDEX CONCURRENTLY</code> on the affected indexes to
-            rebuild them without downtime.
-          </>
-        ),
-        href: `${upgradeGuide}#ltree-indexes-require-reindexing-after-upgrade`,
-      }
-    case 'operator_estimator_gate':
-      return {
-        title: 'Custom operators may need attention after this upgrade',
-        description:
-          'After upgrading, recreating an operator that references a non-built-in selectivity estimator (for example during a restore or branch) requires superuser and may fail. Most projects are not affected.',
-        href: `${upgradeGuide}#custom-operator-selectivity-estimators`,
-      }
-    case 'btree_gist_nan_reindex':
-      return {
-        title: 'btree_gist indexes on float columns must be reindexed after this upgrade',
-        description: (
-          <>
-            After upgrading, btree_gist indexes on float columns can return wrong results for rows
-            containing NaN until they are rebuilt. If those columns may contain NaN values, run{' '}
-            <code>REINDEX INDEX CONCURRENTLY</code> on the affected indexes to rebuild them without
-            downtime.
-          </>
-        ),
-        href: `${upgradeGuide}#btree_gist-indexes-on-float-columns-require-reindexing-after-upgrade`,
-      }
-    case 'collation_reindex_required':
-      if (isCollationUxEnabled) {
-        return {
-          title: COLLATION_WARNING_TITLE,
-          description: COLLATION_WARNING_DESCRIPTION,
-          href: COLLATION_DOCS_URL,
-        }
-      }
-      return undefined
-  }
-
-  // The API can return warning types this bundle does not recognise yet.
-  return {
-    title: 'Review the upgrade notes before upgrading',
-    description: 'This upgrade may affect your project. Review the notes before continuing.',
-    href: `${upgradeGuide}#specific-upgrade-notes`,
-  }
-}
-
-export const ValidationWarningsAdmonition = ({
-  warnings,
-}: {
-  warnings: readonly ProjectUpgradeEligibilityWarning[]
-}) => {
-  const isCollationUxEnabled = useIsCollationUpgradeUxEnabled()
-
-  const notices = new Map<string, NonNullable<ReturnType<typeof getWarningNotice>>>()
-
-  for (const warning of warnings) {
-    const notice = getWarningNotice(warning, isCollationUxEnabled)
-    if (notice) notices.set(notice.href, notice)
-  }
-
-  return Array.from(notices.values(), ({ title, description, href }) => (
-    <Admonition
-      key={href}
-      type="default"
-      layout="responsive"
-      title={title}
-      description={description}
-      actions={
-        <Button asChild>
-          <a href={href} target="_blank" rel="noreferrer noopener">
-            Read upgrade notes
-          </a>
-        </Button>
-      }
-    />
-  ))
 }

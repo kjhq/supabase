@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Badge, Card, CardContent, Tooltip, TooltipContent, TooltipTrigger } from 'ui'
+import { Badge, Button, Card, CardContent, Tooltip, TooltipContent, TooltipTrigger } from 'ui'
 import { Admonition } from 'ui-patterns/Admonition'
 import {
   PageSection,
@@ -12,12 +12,9 @@ import {
 import { ShimmeringLoader } from 'ui-patterns/ShimmeringLoader'
 
 import { ProjectUpgradeAlert } from '../General/Infrastructure/ProjectUpgradeAlert'
-import {
-  ReadReplicasWarning,
-  ValidationErrorsWarning,
-  ValidationWarningsAdmonition,
-} from '../Infrastructure/UpgradeWarnings'
+import { ReadReplicasWarning, ValidationErrorsWarning } from '../Infrastructure/UpgradeWarnings'
 import { hasNewerProjectImage } from './ServiceVersions.utils'
+import { SupportLink } from '@/components/interfaces/Support/SupportLink'
 import { AlertError } from '@/components/ui/AlertError'
 import { InlineLink } from '@/components/ui/InlineLink'
 import { useProjectUpgradeEligibilityQuery } from '@/data/config/project-upgrade-eligibility-query'
@@ -123,8 +120,16 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
               {!canReviewUpgrade && validationErrors.length === 0 && hasNewerImage && (
                 <Admonition
                   type="note"
-                  title="A newer project image is available"
-                  description="A manual upgrade is currently unavailable for this project."
+                  layout="responsive"
+                  title="Postgres upgrade unavailable"
+                  description={`Postgres ${latestPgVersion} is available. This project cannot be upgraded from the dashboard.`}
+                  actions={
+                    <Button asChild variant="primary">
+                      <SupportLink queryParams={{ projectRef, subject: 'Help upgrading Postgres' }}>
+                        Contact support
+                      </SupportLink>
+                    </Button>
+                  }
                 />
               )}
               {!eligibility?.eligible &&
@@ -132,7 +137,6 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
                 (!current_app_version || !latest_app_version) && (
                   <Admonition type="note" title="Unable to check for project upgrades" />
                 )}
-              {warnings.length > 0 && <ValidationWarningsAdmonition warnings={warnings} />}
             </>
           )}
         </div>

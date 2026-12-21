@@ -41,9 +41,14 @@ const mockEligibility = (overrides: Partial<EligibilityResponse>) => {
   })
 }
 
-const renderUpdates = () =>
+const renderUpdates = (isCollationUxEnabled = false) =>
   customRender(
-    <MockFeatureFlags flags={{ collationUpgradeUxOrgs: '', disableProjectUpgrade: false }}>
+    <MockFeatureFlags
+      flags={{
+        collationUpgradeUxOrgs: isCollationUxEnabled ? '*' : '',
+        disableProjectUpgrade: false,
+      }}
+    >
       <ServiceVersionsSection projectRef="default" />
     </MockFeatureFlags>,
     { profileContext: createMockProfileContext(), authContext: createMockAuthContext() }
@@ -105,5 +110,19 @@ describe('project upgrade discovery', () => {
     expect(await screen.findByText('Failed to check read replicas')).toBeInTheDocument()
     expect(screen.getByText(/Try refreshing your browser/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Upgrade project' })).not.toBeInTheDocument()
+  })
+
+  it('shows one actionable notice when manual upgrading is unavailable', async () => {
+    mockEligibility({
+      eligible: false,
+      warnings: [{ type: 'collation_reindex_required' }],
+    })
+
+    renderUpdates(true)
+
+    await screen.findByText('Postgres upgrade unavailable')
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Contact support' })).toBeInTheDocument()
+    expect(screen.queryByText(/collation/)).not.toBeInTheDocument()
   })
 })

@@ -1,7 +1,7 @@
-import { screen, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { ValidationWarningsAdmonition } from './UpgradeWarnings'
+import { UpgradeNotes } from './UpgradeNotes'
 import { COLLATION_DOCS_URL } from '@/components/interfaces/Database/Collation/Collation.constants'
 import { ProjectUpgradeEligibilityWarning } from '@/data/config/project-upgrade-eligibility-query'
 import { customRender } from '@/tests/lib/custom-render'
@@ -12,18 +12,18 @@ const FALLBACK_TITLE = 'Review the upgrade notes before upgrading'
 const renderCollationWarning = (isCollationUxEnabled: boolean) =>
   customRender(
     <MockFeatureFlags flags={{ collationUpgradeUxOrgs: isCollationUxEnabled ? '*' : '' }}>
-      <ValidationWarningsAdmonition warnings={[{ type: 'collation_reindex_required' }]} />
+      <UpgradeNotes warnings={[{ type: 'collation_reindex_required' }]} />
     </MockFeatureFlags>
   )
 
-describe('ValidationWarningsAdmonition', () => {
+describe('UpgradeNotes', () => {
   it('renders the specific copy and link for a known warning type', () => {
-    customRender(<ValidationWarningsAdmonition warnings={[{ type: 'ltree_reindex_required' }]} />)
+    customRender(<UpgradeNotes warnings={[{ type: 'ltree_reindex_required' }]} />)
 
     expect(
       screen.getByText('ltree indexes must be reindexed after this upgrade')
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Read upgrade notes' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Learn more' })).toHaveAttribute(
       'href',
       expect.stringContaining('#ltree-indexes-require-reindexing-after-upgrade')
     )
@@ -36,32 +36,28 @@ describe('ValidationWarningsAdmonition', () => {
       { type: 'ltree_reindex_required' },
     ] as unknown as ProjectUpgradeEligibilityWarning[]
 
-    customRender(<ValidationWarningsAdmonition warnings={warnings} />)
+    customRender(<UpgradeNotes warnings={warnings} />)
 
-    const fallback = screen.getByText(FALLBACK_TITLE).closest<HTMLElement>('[role="alert"]')!
-    expect(within(fallback).getByRole('link', { name: 'Read upgrade notes' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('#specific-upgrade-notes')
-    )
-    const knownWarning = screen
-      .getByText('ltree indexes must be reindexed after this upgrade')
-      .closest<HTMLElement>('[role="alert"]')!
-    expect(within(knownWarning).getByRole('link', { name: 'Read upgrade notes' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('#ltree-indexes-require-reindexing-after-upgrade')
-    )
+    expect(screen.getByText(FALLBACK_TITLE)).toBeInTheDocument()
+    expect(
+      screen.getByText('ltree indexes must be reindexed after this upgrade')
+    ).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('link', { name: 'Learn more' }).map((link) => link.getAttribute('href'))
+    ).toEqual([
+      expect.stringContaining('#specific-upgrade-notes'),
+      expect.stringContaining('#ltree-indexes-require-reindexing-after-upgrade'),
+    ])
   })
 
   describe('collation_reindex_required', () => {
     it('renders its own copy and docs link when the flag is on', () => {
       renderCollationWarning(true)
 
-      expect(
-        screen.getByText("Your database's collation will change with this upgrade")
-      ).toBeInTheDocument()
-      expect(screen.getByText(/Supabase will try to fix affected indexes/)).toBeInTheDocument()
+      expect(screen.getByText('Text sorting rules will change')).toBeInTheDocument()
+      expect(screen.getByText(/Supabase will try to rebuild affected indexes/)).toBeInTheDocument()
       expect(screen.queryByText(FALLBACK_TITLE)).not.toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'Read upgrade notes' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'Learn more' })).toHaveAttribute(
         'href',
         COLLATION_DOCS_URL
       )
@@ -72,7 +68,7 @@ describe('ValidationWarningsAdmonition', () => {
 
       expect(screen.queryByText(FALLBACK_TITLE)).not.toBeInTheDocument()
       expect(screen.queryByText(/collation will change/)).not.toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: 'Read upgrade notes' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Learn more' })).not.toBeInTheDocument()
     })
   })
 })
