@@ -20,8 +20,8 @@ export const ProjectUpgradeAdmonition = ({ projectRef }: { projectRef: string })
     <Admonition
       type="note"
       layout="responsive"
-      title="Project upgrade available"
-      description="Check the new version and any steps you need to take before upgrading."
+      title="Postgres upgrade available"
+      description="Postgres upgrades can include extension updates. Review the available version and any blockers."
       actions={
         <Button asChild variant="primary">
           <Link to="/project/$ref/settings/updates" params={{ ref: projectRef }}>

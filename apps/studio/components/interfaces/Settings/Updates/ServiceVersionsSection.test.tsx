@@ -273,7 +273,7 @@ describe('ServiceVersionsSection', () => {
 
     expect(screen.getByText('Postgres upgrade available')).toBeInTheDocument()
     expect(
-      screen.getByText('You can upgrade to Postgres 17.4.1.060 once every issue below is resolved.')
+      screen.getByText('Resolve these issues before upgrading to Postgres 17.4.1.060.')
     ).toBeInTheDocument()
     expect(screen.getByText('pgjwt')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Manage' })).toHaveAttribute(

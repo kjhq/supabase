@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { ValidationWarningsAdmonition } from './UpgradeWarnings'
@@ -29,16 +29,24 @@ describe('ValidationWarningsAdmonition', () => {
     )
   })
 
-  it('keeps specific warnings while skipping unknown warning types', () => {
+  it('keeps known warnings and provides one upgrade-notes link for unknown warning types', () => {
     const warnings = [
       { type: 'some_future_warning' },
+      { type: 'another_future_warning' },
       { type: 'ltree_reindex_required' },
     ] as unknown as ProjectUpgradeEligibilityWarning[]
 
     customRender(<ValidationWarningsAdmonition warnings={warnings} />)
 
-    expect(screen.queryByText(FALLBACK_TITLE)).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Read upgrade notes' })).toHaveAttribute(
+    const fallback = screen.getByText(FALLBACK_TITLE).closest<HTMLElement>('[role="alert"]')!
+    expect(within(fallback).getByRole('link', { name: 'Read upgrade notes' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('#specific-upgrade-notes')
+    )
+    const knownWarning = screen
+      .getByText('ltree indexes must be reindexed after this upgrade')
+      .closest<HTMLElement>('[role="alert"]')!
+    expect(within(knownWarning).getByRole('link', { name: 'Read upgrade notes' })).toHaveAttribute(
       'href',
       expect.stringContaining('#ltree-indexes-require-reindexing-after-upgrade')
     )

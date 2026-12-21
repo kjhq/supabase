@@ -50,6 +50,7 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
     data: databases,
     isPending: isLoadingReplicas,
     isError: isReplicaCheckError,
+    error: replicaCheckError,
   } = useReadReplicasQuery(
     { projectRef },
     {
@@ -99,7 +100,11 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
           {upgrade.isSuccess && (
             <>
               {canReviewUpgrade && isReplicaCheckError && (
-                <Admonition type="note" title="Unable to verify read replicas" />
+                <AlertError
+                  error={replicaCheckError}
+                  projectRef={projectRef}
+                  subject="Failed to check read replicas"
+                />
               )}
               {canReviewUpgrade &&
                 !isLoadingReplicas &&

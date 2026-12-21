@@ -13,6 +13,7 @@ import {
   Button,
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogSection,
@@ -156,7 +157,10 @@ export const ProjectUpgradeAlert = () => {
           </DialogTrigger>
           <DialogContent size="small">
             <DialogHeader>
-              <DialogTitle>Confirm to upgrade Postgres version</DialogTitle>
+              <DialogTitle>Upgrade Postgres</DialogTitle>
+              <DialogDescription>
+                Review the target version and expected downtime before upgrading.
+              </DialogDescription>
             </DialogHeader>
             <DialogSectionSeparator />
             <Form {...form}>

@@ -20,11 +20,11 @@ export const ReadReplicasWarning = ({ latestPgVersion }: { latestPgVersion: stri
   return (
     <Admonition
       type="note"
-      showIcon={false}
-      title="A newer version of Postgres is available"
-      description={`You will need to remove all read replicas prior to upgrading your Postgres version to the latest available (${latestPgVersion}).`}
+      layout="responsive"
+      title="Postgres upgrade available"
+      description={`Remove all read replicas before upgrading to Postgres ${latestPgVersion}.`}
       actions={
-        <Button asChild>
+        <Button asChild variant="primary">
           <Link to="/project/$ref/settings/infrastructure" params={{ ref: ref ?? '_' }}>
             Manage read replicas
           </Link>
@@ -130,19 +130,17 @@ const ValidationErrorItem = ({ error }: { error: ProjectUpgradeEligibilityValida
   const manageLink = getManageLink()
 
   return (
-    <li className="py-3 last:pb-0 flex flex-row gap-x-3 justify-between items-center">
+    <div role="listitem" className="flex items-center justify-between gap-3">
       <div className="flex flex-col gap-y-0.5 flex-1 min-w-0">
-        <p className="overflow-hidden text-ellipsis whitespace-nowrap min-w-0 text-sm font-normal text-foreground">
-          {title}
-        </p>
-        <p className="text-foreground-lighter text-xs">{description}</p>
+        <span className="truncate text-sm text-foreground">{title}</span>
+        <span className="text-foreground-light text-sm">{description}</span>
       </div>
       {manageLink && (
         <Button size="tiny" asChild>
           <DynamicLink href={manageLink}>Manage</DynamicLink>
         </Button>
       )}
-    </li>
+    </div>
   )
 }
 
@@ -156,21 +154,18 @@ const PipelinesValidationErrorItem = ({ pipelineCount }: { pipelineCount: number
   const { ref: projectRef } = useParams()
   const description =
     pipelineCount > 0
-      ? `Stop all pipelines before upgrading (${pipelineCount} active ${pluralize(pipelineCount, 'pipeline')})`
-      : 'Stop all pipelines before upgrading'
+      ? `Stop ${pipelineCount} active ${pluralize(pipelineCount, 'pipeline')} before upgrading.`
+      : 'Stop all active pipelines before upgrading.'
 
   return (
-    <li className="py-3 last:pb-0 flex flex-row gap-x-3 justify-between items-center">
-      <div className="flex flex-col gap-y-0.5 flex-1 min-w-0">
-        <p className="text-sm font-normal text-foreground">Active pipelines must be stopped</p>
-        <p className="text-foreground-light text-sm">{description}</p>
-      </div>
-      <Button size="tiny" asChild>
+    <div role="listitem" className="flex items-center justify-between gap-3">
+      <span className="text-sm text-foreground-light">{description}</span>
+      <Button size="tiny" className="shrink-0" asChild>
         <Link to="/project/$ref/database/pipelines" params={{ ref: projectRef ?? '_' }}>
-          Manage
+          View pipelines
         </Link>
       </Button>
-    </li>
+    </div>
   )
 }
 
@@ -196,18 +191,18 @@ export const ValidationErrorsWarning = ({
       description={
         <>
           {targetPgVersion
-            ? `You can upgrade to Postgres ${targetPgVersion} once every issue below is resolved.`
-            : 'Resolve every issue listed before you can upgrade.'}{' '}
+            ? `Resolve these issues before upgrading to Postgres ${targetPgVersion}.`
+            : 'Resolve these issues before upgrading.'}{' '}
           <InlineLink href={`${DOCS_URL}/guides/platform/upgrading`}>Learn more</InlineLink>
         </>
       }
     >
-      <ul className="mt-3! flex flex-col divide-y divide-border-muted border-t border-border-muted pl-0! [&>li:first-child]:mt-0! [&>li]:before:hidden">
+      <div role="list" className="mt-3 flex flex-col gap-3 border-t border-border-muted pt-3">
         {otherErrors.map((error, idx) => (
           <ValidationErrorItem key={`${error.type}-${idx}`} error={error} />
         ))}
         {hasEtlSlots && <PipelinesValidationErrorItem pipelineCount={pipelineCount} />}
-      </ul>
+      </div>
     </Admonition>
   )
 }
@@ -226,15 +221,25 @@ function getWarningNotice(
     case 'pg_graphql_introspection_change':
       return {
         title: 'GraphQL introspection will be disabled by default after upgrade',
-        description:
-          'After upgrading, queries to `__schema` and `__type` will return an error unless introspection is explicitly re-enabled on the schema. Regular data queries are not affected.',
+        description: (
+          <>
+            After upgrading, queries to <code>__schema</code> and <code>__type</code> will return an
+            error unless introspection is explicitly re-enabled on the schema. Regular data queries
+            are not affected.
+          </>
+        ),
         href: `${upgradeGuide}#upgrading-to-pg_graphql-160`,
       }
     case 'ltree_reindex_required':
       return {
         title: 'ltree indexes must be reindexed after this upgrade',
-        description:
-          'After upgrading, ltree indexes on this database can return incomplete results until they are rebuilt. Run `REINDEX INDEX CONCURRENTLY` on the affected indexes to rebuild them without downtime.',
+        description: (
+          <>
+            After upgrading, ltree indexes on this database can return incomplete results until they
+            are rebuilt. Run <code>REINDEX INDEX CONCURRENTLY</code> on the affected indexes to
+            rebuild them without downtime.
+          </>
+        ),
         href: `${upgradeGuide}#ltree-indexes-require-reindexing-after-upgrade`,
       }
     case 'operator_estimator_gate':
@@ -247,8 +252,14 @@ function getWarningNotice(
     case 'btree_gist_nan_reindex':
       return {
         title: 'btree_gist indexes on float columns must be reindexed after this upgrade',
-        description:
-          'After upgrading, btree_gist indexes on float columns can return wrong results for rows containing NaN until they are rebuilt. If those columns may contain NaN values, run `REINDEX INDEX CONCURRENTLY` on the affected indexes to rebuild them without downtime.',
+        description: (
+          <>
+            After upgrading, btree_gist indexes on float columns can return wrong results for rows
+            containing NaN until they are rebuilt. If those columns may contain NaN values, run{' '}
+            <code>REINDEX INDEX CONCURRENTLY</code> on the affected indexes to rebuild them without
+            downtime.
+          </>
+        ),
         href: `${upgradeGuide}#btree_gist-indexes-on-float-columns-require-reindexing-after-upgrade`,
       }
     case 'collation_reindex_required':
@@ -259,10 +270,15 @@ function getWarningNotice(
           href: COLLATION_DOCS_URL,
         }
       }
+      return undefined
   }
 
   // The API can return warning types this bundle does not recognise yet.
-  return undefined
+  return {
+    title: 'Review the upgrade notes before upgrading',
+    description: 'This upgrade may affect your project. Review the notes before continuing.',
+    href: `${upgradeGuide}#specific-upgrade-notes`,
+  }
 }
 
 export const ValidationWarningsAdmonition = ({
@@ -276,12 +292,12 @@ export const ValidationWarningsAdmonition = ({
 
   for (const warning of warnings) {
     const notice = getWarningNotice(warning, isCollationUxEnabled)
-    if (notice) notices.set(warning.type, notice)
+    if (notice) notices.set(notice.href, notice)
   }
 
-  return Array.from(notices, ([type, { title, description, href }]) => (
+  return Array.from(notices.values(), ({ title, description, href }) => (
     <Admonition
-      key={type}
+      key={href}
       type="default"
       layout="responsive"
       title={title}

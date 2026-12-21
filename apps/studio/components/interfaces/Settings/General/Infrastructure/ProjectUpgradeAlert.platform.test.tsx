@@ -87,7 +87,7 @@ const openDialog = async () => {
   )
   await userEvent.click(screen.getByRole('button', { name: 'Upgrade project' }))
   const dialog = await screen.findByRole('dialog')
-  expect(within(dialog).getByText('Confirm to upgrade Postgres version')).toBeInTheDocument()
+  expect(within(dialog).getByText('Upgrade Postgres')).toBeInTheDocument()
   return dialog
 }
 
