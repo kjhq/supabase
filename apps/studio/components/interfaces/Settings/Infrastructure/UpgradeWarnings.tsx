@@ -194,7 +194,9 @@ export const ValidationErrorsWarning = ({
   return (
     <Admonition
       type="note"
-      title={targetPgVersion ? 'Postgres upgrade available' : 'Project upgrade blocked'}
+      title={
+        targetPgVersion ? 'A newer version of Postgres is available' : 'Project upgrade blocked'
+      }
       description={
         <>
           {targetPgVersion

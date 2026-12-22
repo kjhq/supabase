@@ -274,7 +274,7 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
                         <Admonition
                           type="note"
                           layout="responsive"
-                          title="Postgres upgrade unavailable"
+                          title="A newer version of Postgres is available"
                           description={`Postgres ${latestPgVersion} is available. This project cannot be upgraded from the dashboard.`}
                           actions={
                             <Button asChild variant="primary">

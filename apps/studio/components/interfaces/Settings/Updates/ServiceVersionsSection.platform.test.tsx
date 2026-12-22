@@ -92,7 +92,7 @@ describe('project upgrade discovery', () => {
 
     renderUpdates(true)
 
-    await screen.findByText('Postgres upgrade unavailable')
+    await screen.findByText('A newer version of Postgres is available')
     expect(screen.getAllByRole('alert')).toHaveLength(1)
     expect(screen.getByRole('link', { name: 'Contact support' })).toBeInTheDocument()
     expect(screen.queryByText(/collation/)).not.toBeInTheDocument()
