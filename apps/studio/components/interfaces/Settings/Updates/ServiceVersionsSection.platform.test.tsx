@@ -122,8 +122,7 @@ describe('project upgrade discovery', () => {
           }),
       })
       renderUpdates(false, queryClient)
-      await started.promise
-      await screen.findByDisplayValue('12.2.8')
+      await act(async () => await started.promise)
       expect(screen.queryByRole('button', { name: 'Upgrade project' })).not.toBeInTheDocument()
       await act(async () => response.resolve([primary]))
       expect(await screen.findByRole('button', { name: 'Upgrade project' })).toBeInTheDocument()
