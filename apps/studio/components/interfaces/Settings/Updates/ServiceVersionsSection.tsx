@@ -264,6 +264,8 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
                           error={replicaCheckError}
                           projectRef={projectRef}
                           subject="Failed to check read replicas"
+                          showInstructions={false}
+                          showErrorPrefix={false}
                         />
                       )}
                     {showDatabaseUpgrades &&
@@ -276,7 +278,7 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
                           type="note"
                           layout="responsive"
                           title="A newer version of Postgres is available"
-                          description={`Postgres ${latestPgVersion} is available. This project cannot be upgraded from the dashboard.`}
+                          description={`This project cannot be upgraded from the dashboard. Contact support for help moving to Postgres ${latestPgVersion}.`}
                           actions={
                             <Button asChild>
                               <SupportLink

@@ -149,7 +149,10 @@ describe('project upgrade discovery', () => {
     renderUpdates()
 
     expect(await screen.findByText('Failed to check read replicas')).toBeInTheDocument()
-    expect(screen.getByText(/Try refreshing your browser/)).toBeInTheDocument()
+    expect(screen.getByText(/Replica check failed/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'contact support' })).toBeInTheDocument()
+    expect(screen.queryByText(/Try refreshing your browser/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Error:/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Upgrade project' })).not.toBeInTheDocument()
   })
 
