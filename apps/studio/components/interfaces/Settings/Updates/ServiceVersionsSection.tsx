@@ -77,7 +77,8 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
 
   const {
     data: databases,
-    isPending: isLoadingReplicas,
+    isSuccess: isSuccessReplicas,
+    isFetching: isFetchingReplicas,
     isError: isReplicaCheckError,
     error: replicaCheckError,
   } = useReadReplicasQuery(
@@ -245,8 +246,8 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
                     isActive &&
                     data?.eligible &&
                     !isAwsK8s &&
-                    !isLoadingReplicas &&
-                    !isReplicaCheckError ? (
+                    isSuccessReplicas &&
+                    !isFetchingReplicas ? (
                       hasReadReplicas ? (
                         <ReadReplicasWarning latestPgVersion={latestPgVersion} />
                       ) : (
@@ -277,7 +278,7 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
                           title="A newer version of Postgres is available"
                           description={`Postgres ${latestPgVersion} is available. This project cannot be upgraded from the dashboard.`}
                           actions={
-                            <Button asChild variant="primary">
+                            <Button asChild>
                               <SupportLink
                                 queryParams={{ projectRef, subject: 'Help upgrading Postgres' }}
                               >
@@ -293,7 +294,11 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
                       !data.eligible &&
                       data.validation_errors.length === 0 &&
                       (!current_app_version || !latest_app_version) && (
-                        <Admonition type="note" title="Unable to check for project upgrades" />
+                        <Admonition
+                          type="note"
+                          title="Unable to check for project upgrades"
+                          description="Refresh the page to check again."
+                        />
                       )}
 
                     {showDatabaseUpgrades && data && !data.eligible && (

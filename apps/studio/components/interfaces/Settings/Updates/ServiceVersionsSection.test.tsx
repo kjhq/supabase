@@ -165,7 +165,11 @@ describe('ServiceVersionsSection', () => {
     mockUseIsOrioleDb.mockReturnValue(false)
     mockUseProject.mockReturnValue({ data: { status: 'ACTIVE_HEALTHY' } })
     mockIsAwsK8sCloudProvider.mockReturnValue(false)
-    mockUseReadReplicas.mockReturnValue({ data: [{ identifier: 'project-ref' }] })
+    mockUseReadReplicas.mockReturnValue({
+      data: [{ identifier: 'project-ref' }],
+      isSuccess: true,
+      isFetching: false,
+    })
     mockUseUpgradeEligibility.mockReturnValue({
       data: {
         current_app_version: 'supabase-postgres-15.8.1.060',
@@ -232,25 +236,11 @@ describe('ServiceVersionsSection', () => {
     expect(screen.getAllByText('Latest').length).toBeGreaterThan(0)
   })
 
-  it('withholds the upgrade action until the replica check finishes', () => {
-    mockUseReadReplicas.mockReturnValue({ data: undefined, isPending: true, isError: false })
-    render(<ServiceVersionsSection projectRef="project-ref" />)
-    expect(screen.queryByText('Project upgrade available')).not.toBeInTheDocument()
-  })
-
-  it('does not claim the project is current when version metadata is missing', () => {
-    mockUseUpgradeEligibility.mockReturnValue({
-      ...latestVersionEligibility,
-      data: { ...latestVersionEligibility.data, current_app_version: '', latest_app_version: '' },
-    })
-    render(<ServiceVersionsSection projectRef="project-ref" />)
-    expect(screen.getByText('Unable to check for project upgrades')).toBeInTheDocument()
-    expect(screen.queryByText('Latest')).not.toBeInTheDocument()
-  })
-
   it('shows the read-replica upgrade block instead of the upgrade action', () => {
     mockUseReadReplicas.mockReturnValue({
       data: [{ identifier: 'project-ref' }, { identifier: 'replica-1' }],
+      isSuccess: true,
+      isFetching: false,
     })
 
     render(<ServiceVersionsSection projectRef="project-ref" />)

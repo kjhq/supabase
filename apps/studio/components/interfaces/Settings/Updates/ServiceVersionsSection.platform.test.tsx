@@ -1,10 +1,12 @@
-import { screen } from '@testing-library/react'
+import { QueryClient } from '@tanstack/react-query'
+import { act, screen } from '@testing-library/react'
 import type { components, platformComponents } from 'api-types'
 import { mockAnimationsApi } from 'jsdom-testing-mocks'
 import { HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { ServiceVersionsSection } from './ServiceVersionsSection'
+import { replicaKeys } from '@/data/read-replicas/keys'
 import { createMockAuthContext } from '@/tests/lib/auth-helpers'
 import { customRender } from '@/tests/lib/custom-render'
 import { MockFeatureFlags } from '@/tests/lib/feature-flags'
@@ -14,6 +16,23 @@ import { mockProjectGrantContext } from '@/tests/lib/project-grant-mocks'
 
 type EligibilityResponse = components['schemas']['ProjectUpgradeEligibilityResponse_Output']
 type ServiceVersionsResponse = platformComponents['schemas']['ServiceVersions_Output']
+type Database = platformComponents['schemas']['DatabaseDetailResponse_Output']
+
+const primary: Database = {
+  identifier: 'default',
+  inserted_at: '2026-01-01T00:00:00Z',
+  status: 'ACTIVE_HEALTHY',
+  size: null,
+  region: 'us-east-1',
+  cloud_provider: 'AWS',
+  db_port: 5432,
+  db_name: 'postgres',
+  db_user: 'postgres',
+  restUrl: 'https://default.supabase.co',
+  db_host: 'db.default.supabase.co',
+  connectionString: null,
+  connection_string_read_only: null,
+}
 
 mockAnimationsApi()
 
@@ -40,7 +59,7 @@ const mockEligibility = (overrides: Partial<EligibilityResponse>) => {
   })
 }
 
-const renderUpdates = (isCollationUxEnabled = false) =>
+const renderUpdates = (isCollationUxEnabled = false, queryClient?: QueryClient) =>
   customRender(
     <MockFeatureFlags
       flags={{
@@ -50,7 +69,11 @@ const renderUpdates = (isCollationUxEnabled = false) =>
     >
       <ServiceVersionsSection projectRef="default" />
     </MockFeatureFlags>,
-    { profileContext: createMockProfileContext(), authContext: createMockAuthContext() }
+    {
+      queryClient,
+      profileContext: createMockProfileContext(),
+      authContext: createMockAuthContext(),
+    }
   )
 
 describe('project upgrade discovery', () => {
@@ -66,6 +89,53 @@ describe('project upgrade discovery', () => {
           'supabase-postgres': '15.8.1.060',
         }),
     })
+  })
+
+  it.each([false, true])(
+    'waits for a settled replica check, including cached data: %s',
+    async (hasCache) => {
+      mockEligibility({})
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      if (hasCache) queryClient.setQueryData(replicaKeys.list('default'), [primary])
+      const response = Promise.withResolvers<Database[]>()
+      const started = Promise.withResolvers<void>()
+      addAPIMock({
+        method: 'get',
+        path: '/platform/projects/:ref/databases',
+        response: async () => {
+          started.resolve()
+          return HttpResponse.json<Database[]>(await response.promise)
+        },
+      })
+      addAPIMock({
+        method: 'get',
+        path: '/platform/projects/:ref/disk',
+        response: () =>
+          HttpResponse.json<platformComponents['schemas']['DiskResponse_Output']>({
+            attributes: {
+              type: 'gp3',
+              size_gb: 8,
+              iops: 3000,
+              throughput_mbps: 125,
+              throughput_mibps: 125,
+            },
+          }),
+      })
+      renderUpdates(false, queryClient)
+      await started.promise
+      await screen.findByDisplayValue('12.2.8')
+      expect(screen.queryByRole('button', { name: 'Upgrade project' })).not.toBeInTheDocument()
+      await act(async () => response.resolve([primary]))
+      expect(await screen.findByRole('button', { name: 'Upgrade project' })).toBeInTheDocument()
+    }
+  )
+
+  it('does not claim Latest when the response has no version metadata', async () => {
+    mockEligibility({ eligible: false, current_app_version: '', latest_app_version: '' })
+    renderUpdates()
+    await screen.findByText('Unable to check for project upgrades')
+    expect(screen.getByText('Refresh the page to check again.')).toBeInTheDocument()
+    expect(screen.queryByText('Latest')).not.toBeInTheDocument()
   })
 
   it('shows a recoverable error and withholds the upgrade action when the replica check fails', async () => {
