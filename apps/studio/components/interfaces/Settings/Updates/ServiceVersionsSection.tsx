@@ -1,6 +1,6 @@
-import { useParams } from 'common'
 import {
   Badge,
+  Button,
   Card,
   CardContent,
   Input,
@@ -29,6 +29,8 @@ import {
   ValidationErrorsWarning,
   ValidationWarningsAdmonition,
 } from '../Infrastructure/UpgradeWarnings'
+import { hasNewerProjectImage } from './ServiceVersions.utils'
+import { SupportLink } from '@/components/interfaces/Support/SupportLink'
 import { AlertError } from '@/components/ui/AlertError'
 import { InlineLink } from '@/components/ui/InlineLink'
 import { useProjectUpgradeEligibilityQuery } from '@/data/config/project-upgrade-eligibility-query'
@@ -40,12 +42,13 @@ import {
   useIsOrioleDb,
   useSelectedProjectQuery,
 } from '@/hooks/misc/useSelectedProject'
-import { DOCS_URL } from '@/lib/constants'
+import { DOCS_URL, PROJECT_STATUS } from '@/lib/constants'
 
-export const ServiceVersionsSection = () => {
-  const { ref } = useParams()
+export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) => {
   const { data: project } = useSelectedProjectQuery()
   const isAwsK8s = useIsAwsK8sCloudProvider()
+  const isActive = project?.status === PROJECT_STATUS.ACTIVE_HEALTHY
+  const isInactive = project?.status === PROJECT_STATUS.INACTIVE
 
   const { projectAuthAll: authEnabled, projectSettingsDatabaseUpgrades: showDatabaseUpgrades } =
     useIsFeatureEnabled([
@@ -61,7 +64,7 @@ export const ServiceVersionsSection = () => {
     isError: isErrorUpgradeEligibility,
     isSuccess: isSuccessUpgradeEligibility,
   } = useProjectUpgradeEligibilityQuery({
-    projectRef: ref,
+    projectRef,
   })
 
   const {
@@ -70,13 +73,29 @@ export const ServiceVersionsSection = () => {
     isPending: isLoadingServiceVersions,
     isError: isErrorServiceVersions,
     isSuccess: isSuccessServiceVersions,
-  } = useProjectServiceVersionsQuery({ projectRef: ref })
+  } = useProjectServiceVersionsQuery({ projectRef }, { enabled: !!project && !isInactive })
 
-  const { data: databases } = useReadReplicasQuery({ projectRef: ref })
+  const {
+    data: databases,
+    isPending: isLoadingReplicas,
+    isError: isReplicaCheckError,
+    error: replicaCheckError,
+  } = useReadReplicasQuery(
+    { projectRef },
+    { enabled: showDatabaseUpgrades && isActive && !!data?.eligible && !isAwsK8s }
+  )
   const { current_app_version, current_app_version_release_channel, latest_app_version } =
     data || {}
 
-  const isOnLatestVersion = current_app_version === latest_app_version
+  const isOnLatestVersion =
+    isActive &&
+    isSuccessUpgradeEligibility &&
+    !!current_app_version &&
+    current_app_version === latest_app_version &&
+    !data?.eligible &&
+    (data?.validation_errors ?? []).length === 0 &&
+    (data?.warnings ?? []).length === 0
+  const hasNewerImage = hasNewerProjectImage(data)
   const currentPgVersion = (current_app_version ?? '')
     .split('supabase-postgres-')[1]
     ?.replace('-orioledb', '')
@@ -86,9 +105,9 @@ export const ServiceVersionsSection = () => {
       ? current_app_version_release_channel
       : undefined
   const isOrioleDb = useIsOrioleDb()
-  const latestPgVersion = (latest_app_version ?? '').split('supabase-postgres-')[1]
+  const latestPgVersion =
+    latest_app_version?.split('supabase-postgres-')[1] ?? latest_app_version ?? ''
 
-  const isInactive = project?.status === 'INACTIVE'
   const hasReadReplicas = (databases ?? []).length > 1
 
   const hasUpgradeAlertOrWarning =
@@ -202,7 +221,7 @@ export const ServiceVersionsSection = () => {
                                     </TooltipContent>
                                   </Tooltip>
                                 ),
-                                isOnLatestVersion && (
+                                canShowLatestVersionHint && (
                                   <Tooltip key="latest-version">
                                     <TooltipTrigger>
                                       <Badge variant="success" className="mr-1">
@@ -222,7 +241,12 @@ export const ServiceVersionsSection = () => {
                       </>
                     )}
 
-                    {showDatabaseUpgrades && data && data.eligible && !isAwsK8s ? (
+                    {showDatabaseUpgrades &&
+                    isActive &&
+                    data?.eligible &&
+                    !isAwsK8s &&
+                    !isLoadingReplicas &&
+                    !isReplicaCheckError ? (
                       hasReadReplicas ? (
                         <ReadReplicasWarning latestPgVersion={latestPgVersion} />
                       ) : (
@@ -230,8 +254,53 @@ export const ServiceVersionsSection = () => {
                       )
                     ) : null}
 
+                    {showDatabaseUpgrades &&
+                      isActive &&
+                      data?.eligible &&
+                      !isAwsK8s &&
+                      isReplicaCheckError && (
+                        <AlertError
+                          error={replicaCheckError}
+                          projectRef={projectRef}
+                          subject="Failed to check read replicas"
+                        />
+                      )}
+                    {showDatabaseUpgrades &&
+                      isActive &&
+                      data &&
+                      (!data.eligible || isAwsK8s) &&
+                      data.validation_errors.length === 0 &&
+                      hasNewerImage && (
+                        <Admonition
+                          type="note"
+                          layout="responsive"
+                          title="Postgres upgrade unavailable"
+                          description={`Postgres ${latestPgVersion} is available. This project cannot be upgraded from the dashboard.`}
+                          actions={
+                            <Button asChild variant="primary">
+                              <SupportLink
+                                queryParams={{ projectRef, subject: 'Help upgrading Postgres' }}
+                              >
+                                Contact support
+                              </SupportLink>
+                            </Button>
+                          }
+                        />
+                      )}
+                    {showDatabaseUpgrades &&
+                      isActive &&
+                      data &&
+                      !data.eligible &&
+                      data.validation_errors.length === 0 &&
+                      (!current_app_version || !latest_app_version) && (
+                        <Admonition type="note" title="Unable to check for project upgrades" />
+                      )}
+
                     {showDatabaseUpgrades && data && !data.eligible && (
-                      <ValidationErrorsWarning validationErrors={data.validation_errors} />
+                      <ValidationErrorsWarning
+                        targetPgVersion={hasNewerImage ? latestPgVersion : undefined}
+                        validationErrors={data.validation_errors}
+                      />
                     )}
 
                     {showDatabaseUpgrades && data && data.warnings && (
