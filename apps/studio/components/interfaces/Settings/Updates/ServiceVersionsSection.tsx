@@ -24,11 +24,7 @@ import {
 import { GenericSkeletonLoader } from 'ui-patterns/ShimmeringLoader'
 
 import { ProjectUpgradeAlert } from '../General/Infrastructure/ProjectUpgradeAlert'
-import {
-  ReadReplicasWarning,
-  ValidationErrorsWarning,
-  ValidationWarningsAdmonition,
-} from '../Infrastructure/UpgradeWarnings'
+import { ReadReplicasWarning, ValidationErrorsWarning } from '../Infrastructure/UpgradeWarnings'
 import { hasNewerProjectImage } from './ServiceVersions.utils'
 import { SupportLink } from '@/components/interfaces/Support/SupportLink'
 import { AlertError } from '@/components/ui/AlertError'
@@ -308,10 +304,6 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
                         targetPgVersion={hasNewerImage ? latestPgVersion : undefined}
                         validationErrors={data.validation_errors}
                       />
-                    )}
-
-                    {showDatabaseUpgrades && data && data.warnings && (
-                      <ValidationWarningsAdmonition warnings={data.warnings} />
                     )}
                   </>
                 )}

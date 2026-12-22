@@ -159,7 +159,7 @@ describe('project upgrade discovery', () => {
   it('shows one actionable notice when manual upgrading is unavailable', async () => {
     mockEligibility({
       eligible: false,
-      warnings: [],
+      warnings: [{ type: 'collation_reindex_required' }],
     })
 
     renderUpdates(true)

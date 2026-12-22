@@ -20,7 +20,7 @@ type DiskResponse = platformComponents['schemas']['DiskResponse_Output']
 
 mockAnimationsApi()
 
-const COLLATION_TITLE = "Your database's collation will change with this upgrade"
+const COLLATION_TITLE = 'Text sorting rules will change'
 
 function mockUpgradeContext(warnings: EligibilityWarning[]) {
   mockProjectGrantContext({ ref: 'default' })
@@ -86,11 +86,12 @@ describe('ProjectUpgradeAlert collation notice', () => {
     mockUpgradeContext([{ type: 'collation_reindex_required' }])
 
     renderAlert({ isCollationUxEnabled: true })
+    expect(screen.queryByText(COLLATION_TITLE)).not.toBeInTheDocument()
     const dialog = await openDialog()
 
     expect(within(dialog).getByText(COLLATION_TITLE)).toBeInTheDocument()
     expect(
-      within(dialog).getByText(/Supabase will try to fix affected indexes/)
+      within(dialog).getByText(/Supabase will try to rebuild affected indexes/)
     ).toBeInTheDocument()
     expect(within(dialog).getByRole('link', { name: 'Learn more' })).toHaveAttribute(
       'href',
@@ -114,5 +115,8 @@ describe('ProjectUpgradeAlert collation notice', () => {
     const dialog = await openDialog()
 
     expect(within(dialog).queryByText(COLLATION_TITLE)).not.toBeInTheDocument()
+    expect(
+      within(dialog).getByText('ltree indexes must be reindexed after this upgrade')
+    ).toBeInTheDocument()
   })
 })
