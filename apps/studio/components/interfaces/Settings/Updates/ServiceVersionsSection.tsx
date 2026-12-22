@@ -9,7 +9,7 @@ import {
   PageSectionSummary,
   PageSectionTitle,
 } from 'ui-patterns/PageSection'
-import { GenericSkeletonLoader, ShimmeringLoader } from 'ui-patterns/ShimmeringLoader'
+import { ShimmeringLoader } from 'ui-patterns/ShimmeringLoader'
 
 import { ProjectUpgradeAlert } from '../General/Infrastructure/ProjectUpgradeAlert'
 import { ReadReplicasWarning, ValidationErrorsWarning } from '../Infrastructure/UpgradeWarnings'
@@ -44,7 +44,6 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
   const {
     data,
     error,
-    isPending: isLoadingUpgradeEligibility,
     isError: isErrorUpgradeEligibility,
     isSuccess: isSuccessUpgradeEligibility,
   } = useProjectUpgradeEligibilityQuery({
@@ -95,38 +94,99 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
 
   const hasReadReplicas = (databases ?? []).length > 1
 
-  const hasUpgradeAlertOrWarning =
-    !!data?.eligible ||
-    (data?.validation_errors ?? []).length > 0 ||
-    (data?.warnings ?? []).length > 0
-  const canShowLatestVersionHint =
-    isOnLatestVersion && showDatabaseUpgrades && !isAwsK8s && !hasUpgradeAlertOrWarning
+  const canReviewUpgrade = data?.eligible && !isAwsK8s
+  const validationErrors = data?.validation_errors ?? []
 
   return (
-    <PageSection id="service-versions">
-      <PageSectionMeta>
-        <PageSectionSummary>
-          <PageSectionTitle>Installed</PageSectionTitle>
-          <PageSectionDescription>Current service versions.</PageSectionDescription>
-        </PageSectionSummary>
-      </PageSectionMeta>
-      <PageSectionContent>
-        <Card>
-          <CardContent className="flex flex-col gap-6">
-            {isInactive ? (
-              <Admonition
-                type="note"
-                showIcon={false}
-                title="Service versions cannot be retrieved while project is paused"
-                description="Restoring the project will update Postgres to the newest version"
-              />
-            ) : (
-              <>
-                {isErrorServiceVersions && (
-                  <AlertError error={serviceVersionsError} subject="Failed to retrieve versions" />
+    <>
+      {showDatabaseUpgrades && isActive && (
+        <div className="flex flex-col gap-3 pt-6 empty:hidden">
+          {isErrorUpgradeEligibility && (
+            <AlertError
+              error={error}
+              projectRef={projectRef}
+              subject="Failed to check for project upgrades"
+            />
+          )}
+          {isSuccessUpgradeEligibility && (
+            <>
+              {canReviewUpgrade && isReplicaCheckError && (
+                <AlertError
+                  error={replicaCheckError}
+                  projectRef={projectRef}
+                  subject="Failed to check read replicas"
+                  showInstructions={false}
+                  showErrorPrefix={false}
+                />
+              )}
+              {canReviewUpgrade &&
+                isSuccessReplicas &&
+                !isFetchingReplicas &&
+                (hasReadReplicas ? (
+                  <ReadReplicasWarning latestPgVersion={latestPgVersion} />
+                ) : (
+                  <ProjectUpgradeAlert />
+                ))}
+              {!data?.eligible && validationErrors.length > 0 && (
+                <ValidationErrorsWarning
+                  targetPgVersion={hasNewerImage ? latestPgVersion : undefined}
+                  validationErrors={validationErrors}
+                />
+              )}
+              {!canReviewUpgrade && validationErrors.length === 0 && hasNewerImage && (
+                <Admonition
+                  type="note"
+                  layout="responsive"
+                  title="A newer version of Postgres is available"
+                  description={`This project cannot be upgraded from the dashboard. Contact support for help moving to Postgres ${latestPgVersion}.`}
+                  actions={
+                    <Button asChild>
+                      <SupportLink queryParams={{ projectRef, subject: 'Help upgrading Postgres' }}>
+                        Contact support
+                      </SupportLink>
+                    </Button>
+                  }
+                />
+              )}
+              {!data?.eligible &&
+                validationErrors.length === 0 &&
+                (!current_app_version || !latest_app_version) && (
+                  <Admonition
+                    type="note"
+                    title="Unable to check for project upgrades"
+                    description="Refresh the page to check again."
+                  />
                 )}
-                {(isLoadingServiceVersions || isSuccessServiceVersions) && (
-                  <>
+            </>
+          )}
+        </div>
+      )}
+      <PageSection>
+        <PageSectionMeta>
+          <PageSectionSummary>
+            <PageSectionTitle>Installed</PageSectionTitle>
+            <PageSectionDescription>Current service versions.</PageSectionDescription>
+          </PageSectionSummary>
+        </PageSectionMeta>
+        <PageSectionContent>
+          {isInactive ? (
+            <Admonition
+              type="note"
+              title="Service versions cannot be retrieved while project is paused"
+              description="Restoring the project will update Postgres to the newest version"
+            />
+          ) : (
+            <>
+              {isErrorServiceVersions && (
+                <AlertError
+                  error={serviceVersionsError}
+                  projectRef={projectRef}
+                  subject="Failed to retrieve versions"
+                />
+              )}
+              {(isLoadingServiceVersions || isSuccessServiceVersions) && (
+                <Card>
+                  <CardContent>
                     <dl
                       aria-busy={isLoadingServiceVersions}
                       className="flex flex-col divide-y divide-border"
@@ -183,89 +243,14 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
                           </InlineLink>
                         </p>
                       )}
-                  </>
-                )}
-                {isLoadingUpgradeEligibility && <GenericSkeletonLoader />}
-                {isErrorUpgradeEligibility && (
-                  <AlertError error={error} subject="Failed to retrieve Postgres version" />
-                )}
-                {isSuccessUpgradeEligibility && (
-                  <>
-                    {showDatabaseUpgrades &&
-                    isActive &&
-                    data?.eligible &&
-                    !isAwsK8s &&
-                    isSuccessReplicas &&
-                    !isFetchingReplicas ? (
-                      hasReadReplicas ? (
-                        <ReadReplicasWarning latestPgVersion={latestPgVersion} />
-                      ) : (
-                        <ProjectUpgradeAlert />
-                      )
-                    ) : null}
-
-                    {showDatabaseUpgrades &&
-                      isActive &&
-                      data?.eligible &&
-                      !isAwsK8s &&
-                      isReplicaCheckError && (
-                        <AlertError
-                          error={replicaCheckError}
-                          projectRef={projectRef}
-                          subject="Failed to check read replicas"
-                          showInstructions={false}
-                          showErrorPrefix={false}
-                        />
-                      )}
-                    {showDatabaseUpgrades &&
-                      isActive &&
-                      data &&
-                      (!data.eligible || isAwsK8s) &&
-                      data.validation_errors.length === 0 &&
-                      hasNewerImage && (
-                        <Admonition
-                          type="note"
-                          layout="responsive"
-                          title="A newer version of Postgres is available"
-                          description={`This project cannot be upgraded from the dashboard. Contact support for help moving to Postgres ${latestPgVersion}.`}
-                          actions={
-                            <Button asChild>
-                              <SupportLink
-                                queryParams={{ projectRef, subject: 'Help upgrading Postgres' }}
-                              >
-                                Contact support
-                              </SupportLink>
-                            </Button>
-                          }
-                        />
-                      )}
-                    {showDatabaseUpgrades &&
-                      isActive &&
-                      data &&
-                      !data.eligible &&
-                      data.validation_errors.length === 0 &&
-                      (!current_app_version || !latest_app_version) && (
-                        <Admonition
-                          type="note"
-                          title="Unable to check for project upgrades"
-                          description="Refresh the page to check again."
-                        />
-                      )}
-
-                    {showDatabaseUpgrades && data && !data.eligible && (
-                      <ValidationErrorsWarning
-                        targetPgVersion={hasNewerImage ? latestPgVersion : undefined}
-                        validationErrors={data.validation_errors}
-                      />
-                    )}
-                  </>
-                )}
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </PageSectionContent>
-    </PageSection>
+                  </CardContent>
+                </Card>
+              )}
+            </>
+          )}
+        </PageSectionContent>
+      </PageSection>
+    </>
   )
 }
 

@@ -42,15 +42,18 @@ vi.mock('ui-patterns/Admonition', () => ({
     title,
     description,
     children,
+    actions,
   }: {
     title?: ReactNode
     description?: ReactNode
     children?: ReactNode
+    actions?: ReactNode
   }) => (
     <div>
       <div>{title}</div>
       <div>{description}</div>
       {children}
+      {actions}
     </div>
   ),
 }))
@@ -67,16 +70,13 @@ vi.mock('ui-patterns/PageSection', () => ({
 }))
 
 vi.mock('ui-patterns/ShimmeringLoader', () => ({
-  GenericSkeletonLoader: () => <div>Loading service versions</div>,
   ShimmeringLoader: () => <div />,
 }))
 
-vi.mock('../Infrastructure/UpgradeWarnings', () => ({
+vi.mock('../Infrastructure/UpgradeWarnings', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../Infrastructure/UpgradeWarnings')>()),
   ReadReplicasWarning: ({ latestPgVersion }: { latestPgVersion?: string }) => (
     <div>Read replicas block upgrade to {latestPgVersion}</div>
-  ),
-  ValidationErrorsWarning: ({ validationErrors }: { validationErrors?: string[] }) => (
-    <div>Validation errors: {validationErrors?.join(', ')}</div>
   ),
 }))
 
@@ -86,6 +86,12 @@ vi.mock('../General/Infrastructure/ProjectUpgradeAlert', () => ({
 
 vi.mock('@/components/ui/AlertError', () => ({
   AlertError: ({ subject }: { subject: string }) => <div>{subject}</div>,
+}))
+
+vi.mock('@/components/ui/DynamicLink', () => ({
+  DynamicLink: ({ href, children }: { href: string; children: ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
 }))
 
 vi.mock('@/components/ui/InlineLink', () => ({
@@ -176,13 +182,13 @@ describe('ServiceVersionsSection', () => {
   it('preserves the paused-project state without showing stale version values', () => {
     mockUseProject.mockReturnValue({ data: { status: 'INACTIVE' } })
 
-    const { container } = render(<ServiceVersionsSection projectRef="project-ref" />)
+    render(<ServiceVersionsSection projectRef="project-ref" />)
 
     expect(
       screen.getByText('Service versions cannot be retrieved while project is paused')
     ).toBeInTheDocument()
     expect(screen.queryByText('12.2.8')).not.toBeInTheDocument()
-    expect(container.querySelector('#service-versions')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Installed' })).toBeInTheDocument()
   })
 
   it('renders Auth, PostgREST, and Postgres versions with release metadata', () => {
@@ -232,7 +238,7 @@ describe('ServiceVersionsSection', () => {
         current_app_version: 'supabase-postgres-15.8.1.060',
         latest_app_version: 'supabase-postgres-17.4.1.060',
         eligible: false,
-        validation_errors: ['Remove read replicas'],
+        validation_errors: [{ type: 'unsupported_extension', extension_name: 'pgjwt' }],
         warnings: ['Review extension compatibility'],
       },
       error: undefined,
@@ -243,10 +249,15 @@ describe('ServiceVersionsSection', () => {
 
     render(<ServiceVersionsSection projectRef="project-ref" />)
 
-    expect(screen.getByText('Validation errors: Remove read replicas')).toBeInTheDocument()
+    expect(screen.getByText('pgjwt')).toBeInTheDocument()
     expect(
-      screen.queryByText('Validation warnings: Review extension compatibility')
-    ).not.toBeInTheDocument()
+      screen.getByText('Resolve these issues before upgrading to Postgres 17.4.1.060.')
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Manage' })).toHaveAttribute(
+      'href',
+      '/project/project-ref/database/extensions?filter=pgjwt'
+    )
+    expect(screen.queryByText('Text sorting rules will change')).not.toBeInTheDocument()
     expect(screen.queryByText('Project upgrade available')).not.toBeInTheDocument()
     expect(screen.queryByText(LATEST_VERSION_HINT, { exact: false })).not.toBeInTheDocument()
   })
@@ -272,7 +283,7 @@ describe('ServiceVersionsSection', () => {
     expect(screen.getByText('12.2.8')).toBeInTheDocument()
 
     rerender(<ServiceVersionsSection projectRef="project-ref" />)
-    expect(screen.getByText('Failed to retrieve Postgres version')).toBeInTheDocument()
+    expect(screen.getByText('Failed to check for project upgrades')).toBeInTheDocument()
     expect(screen.getByText('12.2.8')).toBeInTheDocument()
     expect(screen.queryByText('Latest')).not.toBeInTheDocument()
 
