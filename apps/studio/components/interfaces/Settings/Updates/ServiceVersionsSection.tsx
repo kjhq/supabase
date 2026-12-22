@@ -122,80 +122,75 @@ export const ServiceVersionsSection = ({ projectRef }: { projectRef: string }) =
               />
             ) : (
               <>
+                {isErrorServiceVersions && (
+                  <AlertError error={serviceVersionsError} subject="Failed to retrieve versions" />
+                )}
+                {(isLoadingServiceVersions || isSuccessServiceVersions) && (
+                  <>
+                    <dl
+                      aria-busy={isLoadingServiceVersions}
+                      className="flex flex-col divide-y divide-border"
+                    >
+                      {authEnabled && (
+                        <VersionRow
+                          label="Auth"
+                          version={serviceVersions?.gotrue}
+                          isLoading={isLoadingServiceVersions}
+                        />
+                      )}
+                      <VersionRow
+                        label="PostgREST"
+                        version={serviceVersions?.postgrest}
+                        isLoading={isLoadingServiceVersions}
+                      />
+                      <VersionRow
+                        label="Postgres"
+                        version={currentPgVersion || serviceVersions?.['supabase-postgres']}
+                        isLoading={isLoadingServiceVersions}
+                      >
+                        {isVisibleReleaseChannel && (
+                          <Tooltip>
+                            <TooltipTrigger>
+                              <Badge variant="warning">{isVisibleReleaseChannel}</Badge>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              This project uses a {isVisibleReleaseChannel} database version release
+                            </TooltipContent>
+                          </Tooltip>
+                        )}
+                        {isOrioleDb && <Badge variant="default">OrioleDB</Badge>}
+                        {showDatabaseUpgrades && !isAwsK8s && isOnLatestVersion && (
+                          <Tooltip>
+                            <TooltipTrigger>
+                              <Badge variant="success">Latest</Badge>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              This project is already on the latest version of Postgres that
+                              Supabase supports
+                            </TooltipContent>
+                          </Tooltip>
+                        )}
+                      </VersionRow>
+                    </dl>
+                    {isSuccessServiceVersions &&
+                      showDatabaseUpgrades &&
+                      !isAwsK8s &&
+                      isOnLatestVersion && (
+                        <p className="mt-3 text-sm text-foreground-light">
+                          Updates will appear here when available.{' '}
+                          <InlineLink href={`${DOCS_URL}/guides/platform/upgrading`}>
+                            Learn more
+                          </InlineLink>
+                        </p>
+                      )}
+                  </>
+                )}
                 {isLoadingUpgradeEligibility && <GenericSkeletonLoader />}
                 {isErrorUpgradeEligibility && (
                   <AlertError error={error} subject="Failed to retrieve Postgres version" />
                 )}
                 {isSuccessUpgradeEligibility && (
                   <>
-                    {isErrorServiceVersions && (
-                      <AlertError
-                        error={serviceVersionsError}
-                        subject="Failed to retrieve versions"
-                      />
-                    )}
-                    {(isLoadingServiceVersions || isSuccessServiceVersions) && (
-                      <>
-                        <dl
-                          aria-busy={isLoadingServiceVersions}
-                          className="flex flex-col divide-y divide-border"
-                        >
-                          {authEnabled && (
-                            <VersionRow
-                              label="Auth"
-                              version={serviceVersions?.gotrue}
-                              isLoading={isLoadingServiceVersions}
-                            />
-                          )}
-                          <VersionRow
-                            label="PostgREST"
-                            version={serviceVersions?.postgrest}
-                            isLoading={isLoadingServiceVersions}
-                          />
-                          <VersionRow
-                            label="Postgres"
-                            version={currentPgVersion || serviceVersions?.['supabase-postgres']}
-                            isLoading={isLoadingServiceVersions}
-                          >
-                            {isVisibleReleaseChannel && (
-                              <Tooltip>
-                                <TooltipTrigger>
-                                  <Badge variant="warning">{isVisibleReleaseChannel}</Badge>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                  This project uses a {isVisibleReleaseChannel} database version
-                                  release
-                                </TooltipContent>
-                              </Tooltip>
-                            )}
-                            {isOrioleDb && <Badge variant="default">OrioleDB</Badge>}
-                            {showDatabaseUpgrades && !isAwsK8s && isOnLatestVersion && (
-                              <Tooltip>
-                                <TooltipTrigger>
-                                  <Badge variant="success">Latest</Badge>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                  This project is already on the latest version of Postgres that
-                                  Supabase supports
-                                </TooltipContent>
-                              </Tooltip>
-                            )}
-                          </VersionRow>
-                        </dl>
-                        {isSuccessServiceVersions &&
-                          showDatabaseUpgrades &&
-                          !isAwsK8s &&
-                          isOnLatestVersion && (
-                            <p className="mt-3 text-sm text-foreground-light">
-                              Updates will appear here when available.{' '}
-                              <InlineLink href={`${DOCS_URL}/guides/platform/upgrading`}>
-                                Learn more
-                              </InlineLink>
-                            </p>
-                          )}
-                      </>
-                    )}
-
                     {showDatabaseUpgrades &&
                     isActive &&
                     data?.eligible &&

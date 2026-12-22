@@ -269,10 +269,12 @@ describe('ServiceVersionsSection', () => {
       })
 
     const { rerender } = render(<ServiceVersionsSection projectRef="project-ref" />)
-    expect(screen.getByText('Loading service versions')).toBeInTheDocument()
+    expect(screen.getByText('12.2.8')).toBeInTheDocument()
 
     rerender(<ServiceVersionsSection projectRef="project-ref" />)
     expect(screen.getByText('Failed to retrieve Postgres version')).toBeInTheDocument()
+    expect(screen.getByText('12.2.8')).toBeInTheDocument()
+    expect(screen.queryByText('Latest')).not.toBeInTheDocument()
 
     mockUseUpgradeEligibility.mockReturnValue({
       data: {
@@ -285,6 +287,19 @@ describe('ServiceVersionsSection', () => {
       isError: false,
       isSuccess: true,
     })
+    mockUseServiceVersions.mockReturnValue({
+      data: undefined,
+      isPending: true,
+      isError: false,
+      isSuccess: false,
+    })
+    rerender(<ServiceVersionsSection projectRef="project-ref" />)
+    expect(screen.getByText('Auth')).toBeInTheDocument()
+    expect(screen.getByText('PostgREST')).toBeInTheDocument()
+    expect(screen.getByText('Postgres')).toBeInTheDocument()
+    expect(screen.queryByText('Unavailable')).not.toBeInTheDocument()
+    expect(screen.queryByText('15.8.1.060')).not.toBeInTheDocument()
+
     mockUseServiceVersions.mockReturnValue({
       data: undefined,
       error: new Error('versions failed'),
